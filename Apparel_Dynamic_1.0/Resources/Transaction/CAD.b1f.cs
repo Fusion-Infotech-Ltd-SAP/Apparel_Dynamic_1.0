@@ -14,6 +14,10 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
         private static readonly Dictionary<string, string> _cadGridBaseline = new Dictionary<string, string>();
         private static readonly Dictionary<string, Tuple<string, int>> _cadDeleteContext = new Dictionary<string, Tuple<string, int>>();
 
+        private bool _isStatusReverting = false;
+
+        private readonly HashSet<string> _pendingConfirmationForms = new HashSet<string>();
+
         public CAD()
         {
         }
@@ -32,7 +36,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
         public override void OnInitializeComponent()
         {
-            //                           Static text
+            //                            Static text
             this.STSTATUS = ((SAPbouiCOM.StaticText)(this.GetItem("STSTATUS").Specific));
             this.STSTYLCD = ((SAPbouiCOM.StaticText)(this.GetItem("STSTYLCD").Specific));
             this.STSTYLDS = ((SAPbouiCOM.StaticText)(this.GetItem("STSTYLDS").Specific));
@@ -42,7 +46,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             this.STDRFTNO = ((SAPbouiCOM.StaticText)(this.GetItem("STDRFTNO").Specific));
             this.STSLCLR = ((SAPbouiCOM.StaticText)(this.GetItem("STSLCLR").Specific));
             this.STCDCLR = ((SAPbouiCOM.StaticText)(this.GetItem("STCDCLR").Specific));
-            //                           Edittext
+            //                            Edittext
             this.ETSLCLR = ((SAPbouiCOM.EditText)(this.GetItem("ETSLCLR").Specific));
             this.ETSTYLCD = ((SAPbouiCOM.EditText)(this.GetItem("ETSTYLCD").Specific));
             this.ETSTYLCD.ChooseFromListAfter += new SAPbouiCOM._IEditTextEvents_ChooseFromListAfterEventHandler(this.ETSTYLCD_ChooseFromListAfter);
@@ -55,19 +59,20 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             this.ETDRFTNO.ChooseFromListBefore += new SAPbouiCOM._IEditTextEvents_ChooseFromListBeforeEventHandler(this.ETDRFTNO_ChooseFromListBefore);
             this.ETCDCLR = ((SAPbouiCOM.EditText)(this.GetItem("ETCDCLR").Specific));
             this.ETDOCTRY = ((SAPbouiCOM.EditText)(this.GetItem("ETDOCTRY").Specific));
-            //                           Combo box
+            //                            Combo box
             this.CBSERIES = ((SAPbouiCOM.ComboBox)(this.GetItem("CBSERIES").Specific));
             this.CBSERIES.ComboSelectAfter += new SAPbouiCOM._IComboBoxEvents_ComboSelectAfterEventHandler(this.CBSERIES_ComboSelectAfter);
             this.CBSTATUS = ((SAPbouiCOM.ComboBox)(this.GetItem("CBSTATUS").Specific));
-            //                           Folder
-            //     this.FOLMERCON = ((SAPbouiCOM.Folder)(this.GetItem("FOLMERCON").Specific));
-            //     this.FOLCANCON = ((SAPbouiCOM.Folder)(this.GetItem("FOLCANCN").Specific));
+            this.CBSTATUS.ComboSelectAfter += new SAPbouiCOM._IComboBoxEvents_ComboSelectAfterEventHandler(this.CBSTATUS_ComboSelectAfter);
+            //                            Folder
+            //      this.FOLMERCON = ((SAPbouiCOM.Folder)(this.GetItem("FOLMERCON").Specific));
+            //      this.FOLCANCON = ((SAPbouiCOM.Folder)(this.GetItem("FOLCANCN").Specific));
             this.FOLMERCON = ((SAPbouiCOM.Folder)(this.GetItem("FOLMERCON").Specific));
             this.FOLMERCON.ClickAfter += new SAPbouiCOM._IFolderEvents_ClickAfterEventHandler(this.CADFolder_ClickAfter);
             this.FOLCANCON = ((SAPbouiCOM.Folder)(this.GetItem("FOLCANCN").Specific));
             this.FOLCANCON.ClickAfter += new SAPbouiCOM._IFolderEvents_ClickAfterEventHandler(this.CADFolder_ClickAfter);
             this.FOLTEMP = ((SAPbouiCOM.Folder)(this.GetItem("FOLTEMP").Specific));
-            //                           Matrix
+            //                            Matrix
             this.MTXMRCON = ((SAPbouiCOM.Matrix)(this.GetItem("MTXMRCON").Specific));
             this.MTXMRCON.LostFocusAfter += new SAPbouiCOM._IMatrixEvents_LostFocusAfterEventHandler(this.MTXMRCON_LostFocusAfter);
             this.MTXMRCON.ChooseFromListAfter += new SAPbouiCOM._IMatrixEvents_ChooseFromListAfterEventHandler(this.MTXMRCON_ChooseFromListAfter);
@@ -75,13 +80,13 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             this.MTXCDCLR = ((SAPbouiCOM.Matrix)(this.GetItem("MTXCDCLR").Specific));
             this.MTXCDCLR.DoubleClickAfter += new SAPbouiCOM._IMatrixEvents_DoubleClickAfterEventHandler(this.MTXCDCLR_DoubleClickAfter);
             this.MTXCDCON = ((SAPbouiCOM.Matrix)(this.GetItem("MTXCDCON").Specific));
-            //                           Grid
+            //                            Grid
             this.GRDCDCON = ((SAPbouiCOM.Grid)(this.GetItem("GRDCDCON").Specific));
             this.GRDCDCON.ValidateAfter += new SAPbouiCOM._IGridEvents_ValidateAfterEventHandler(this.GRDCDCON_ValidateAfter);
             this.GRDCDCON.ChooseFromListBefore += new SAPbouiCOM._IGridEvents_ChooseFromListBeforeEventHandler(this.GRDCDCON_ChooseFromListBefore);
             this.GRDCDCON.ChooseFromListAfter += new SAPbouiCOM._IGridEvents_ChooseFromListAfterEventHandler(this.GRDCDCON_ChooseFromListAfter);
             this.GRDSIZE = ((SAPbouiCOM.Grid)(this.GetItem("GRDSIZE").Specific));
-            //                           Button
+            //                            Button
             this.ADDButton = ((SAPbouiCOM.Button)(this.GetItem("1").Specific));
             this.ADDButton.PressedAfter += new SAPbouiCOM._IButtonEvents_PressedAfterEventHandler(this.ADDButton_PressedAfter);
             this.ADDButton.PressedBefore += new SAPbouiCOM._IButtonEvents_PressedBeforeEventHandler(this.ADDButton_PressedBefore);
@@ -129,14 +134,97 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
         //__________________________________________Form_Basic______________________________________________
 
+        //private void Form_DataLoadAfter(ref SAPbouiCOM.BusinessObjectInfo pVal)
+        //{
+        //    LoadHeaderColourSizeInfo(pVal.FormUID);
+        //    LoadCADConsumptionDetails(pVal.FormUID);
+        //    SAPbouiCOM.Form oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
+        //    Global.GFunc.SetItemsEnabled(oForm, false, "ETDOCNUM", "CBSERIES", "ETDOCDAT", "ETMERCNM", "ETSTYLDS", "ETSTYLCD", "ETDRFTNO");
+        //    Global.GFunc.AddLineIfLastRowHasValue(oForm, "MTXMRCON", "@FIL_DR_CADMFAB", "U_ITEMCODE");
+
+        //}
+
         private void Form_DataLoadAfter(ref SAPbouiCOM.BusinessObjectInfo pVal)
         {
-            LoadHeaderColourSizeInfo(pVal.FormUID);
-            LoadCADConsumptionDetails(pVal.FormUID);
-            SAPbouiCOM.Form oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
-            Global.GFunc.SetItemsEnabled(oForm, false, "ETDOCNUM", "CBSERIES", "ETDOCDAT", "ETMERCNM", "ETSTYLDS", "ETSTYLCD", "ETDRFTNO");
-            Global.GFunc.AddLineIfLastRowHasValue(oForm, "MTXMRCON", "@FIL_DR_CADMFAB", "U_ITEMCODE");
+            SAPbouiCOM.Form oForm = null;
+            bool frozen = false;
 
+            try
+            {
+                if (!pVal.ActionSuccess)
+                    return;
+
+                oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
+
+                oForm.Freeze(true);
+                frozen = true;
+
+                SAPbouiCOM.DBDataSource headerDB =
+                    oForm.DataSources.DBDataSources.Item("@FIL_DH_CADFABCN");
+
+                string status = headerDB.GetValue("U_STATUS", 0).Trim();
+
+                // Reset previous document's View Mode before loading details.
+                if (oForm.Mode == SAPbouiCOM.BoFormMode.fm_VIEW_MODE)
+                {
+                    oForm.Mode = SAPbouiCOM.BoFormMode.fm_OK_MODE;
+                }
+
+                // Load existing document details.
+                LoadHeaderColourSizeInfo(pVal.FormUID);
+                LoadCADConsumptionDetails(pVal.FormUID);
+
+                // Preserve existing header restrictions.
+                Global.GFunc.SetItemsEnabled(
+                    oForm,
+                    false,
+                    "ETDOCNUM",
+                    "CBSERIES",
+                    "ETDOCDAT",
+                    "ETMERCNM",
+                    "ETSTYLDS",
+                    "ETSTYLCD",
+                    "ETDRFTNO"
+                );
+
+                // Clear previous document's delete context.
+                _cadDeleteContext.Remove(oForm.UniqueID);
+                oForm.EnableMenu("1293", false);
+
+                if (status == "C")
+                {
+                    // Confirmed document.
+                    ApplyCADViewMode(oForm);
+                }
+                else if (status == "D")
+                {
+                    // Draft document.
+                    ApplyCADDraftMode(oForm);
+
+                    Global.GFunc.AddLineIfLastRowHasValue(
+                        oForm,
+                        "MTXMRCON",
+                        "@FIL_DR_CADMFAB",
+                        "U_ITEMCODE"
+                    );
+                }
+                else
+                {
+                    // Do not treat an unexpected status as an editable Draft.
+                    oForm.Mode = SAPbouiCOM.BoFormMode.fm_VIEW_MODE;
+
+                    Global.GFunc.ShowError("Invalid CAD document status.");
+                }
+            }
+            catch (Exception ex)
+            {
+                Global.GFunc.ShowError($"CAD Data Load Error: {ex.Message}");
+            }
+            finally
+            {
+                if (frozen && oForm != null)
+                    oForm.Freeze(false);
+            }
         }
 
         private void Form_RightClickBefore(ref SAPbouiCOM.ContextMenuInfo eventInfo, out bool BubbleEvent)
@@ -159,10 +247,46 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             catch (Exception ex) { Global.GFunc.ShowError($"CAD right click error: {ex.Message}"); }
         }
 
+        //private void Form_DataUpdateAfter(ref SAPbouiCOM.BusinessObjectInfo pVal)
+        //{
+        //    LoadCADConsumptionDetails(pVal.FormUID);
+
+        //}
+
         private void Form_DataUpdateAfter(ref SAPbouiCOM.BusinessObjectInfo pVal)
         {
-            LoadCADConsumptionDetails(pVal.FormUID);
+            try
+            {
+                SAPbouiCOM.Form oForm =
+                    Application.SBO_Application.Forms.Item(pVal.FormUID);
 
+                bool isPendingConfirmation =
+                    _pendingConfirmationForms.Remove(oForm.UniqueID);
+
+                if (!pVal.ActionSuccess)
+                {
+                    if (isPendingConfirmation)
+                        RestoreCADStatusToDraft(oForm);
+
+                    return;
+                }
+
+                LoadCADConsumptionDetails(pVal.FormUID);
+
+                SAPbouiCOM.DBDataSource headerDB =
+                    oForm.DataSources.DBDataSources.Item("@FIL_DH_CADFABCN");
+
+                string status = headerDB.GetValue("U_STATUS", 0).Trim();
+
+                if (status == "C")
+                {
+                    ApplyCADViewMode(oForm);
+                }
+            }
+            catch (Exception ex)
+            {
+                Global.GFunc.ShowError($"CAD Data Update Error: {ex.Message}");
+            }
         }
 
         //__________________________________________Linked Button______________________________________________
@@ -452,6 +576,107 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 Global.GFunc.ShowError("Series change error: " + ex.Message);
             }
 
+        }
+
+
+        private void CBSTATUS_ComboSelectAfter(object sboObject,SAPbouiCOM.SBOItemEventArg pVal)
+        {
+            SAPbouiCOM.Form oForm = null;
+
+            try
+            {
+                if (_isStatusReverting)
+                    return;
+
+                oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
+
+                SAPbouiCOM.ComboBox statusCombo =
+                    (SAPbouiCOM.ComboBox)oForm.Items.Item("CBSTATUS").Specific;
+
+                if (statusCombo.Selected == null)
+                    return;
+
+                string selectedStatus = statusCombo.Selected.Value.Trim();
+
+                if (selectedStatus != "C")
+                    return;
+
+                // Confirm an existing saved document only.
+                if (oForm.Mode == SAPbouiCOM.BoFormMode.fm_ADD_MODE)
+                {
+                    Application.SBO_Application.MessageBox(
+                        "Please save the CAD document as Draft before confirming.",
+                        1,
+                        "OK");
+
+                    RestoreCADStatusToDraft(oForm);
+                    return;
+                }
+
+                if (oForm.Mode != SAPbouiCOM.BoFormMode.fm_UPDATE_MODE &&
+                    oForm.Mode != SAPbouiCOM.BoFormMode.fm_OK_MODE)
+                {
+                    RestoreCADStatusToDraft(oForm);
+                    return;
+                }
+
+                // Check unsaved CAD grid changes.
+                if (!CheckCADGridSaved(oForm))
+                {
+                    RestoreCADStatusToDraft(oForm);
+                    return;
+                }
+
+                // Validate both consumption matrices.
+                if (!ValidateCADConfirmation(oForm))
+                {
+                    RestoreCADStatusToDraft(oForm);
+                    return;
+                }
+
+                // Existing colour-consistency validation.
+                if (!ValidateCADColourConsistency(oForm))
+                {
+                    RestoreCADStatusToDraft(oForm);
+                    return;
+                }
+
+                int answer = Application.SBO_Application.MessageBox(
+                    "Are you sure you want to confirm this CAD document?\n\n" +
+                    "After confirmation, the document will become read-only " +
+                    "and no further changes will be allowed.",
+                    1,
+                    "OK",
+                    "Cancel");
+
+                if (answer != 1)
+                {
+                    RestoreCADStatusToDraft(oForm);
+                    return;
+                }
+
+                // Register confirmation before triggering SAP Update.
+                _pendingConfirmationForms.Add(oForm.UniqueID);
+
+                SAPbouiCOM.DBDataSource headerDB =
+                    oForm.DataSources.DBDataSources.Item("@FIL_DH_CADFABCN");
+
+                headerDB.SetValue("U_STATUS", 0, "C");
+
+                if (oForm.Mode == SAPbouiCOM.BoFormMode.fm_OK_MODE)
+                    oForm.Mode = SAPbouiCOM.BoFormMode.fm_UPDATE_MODE;
+
+                // Save confirmation using the existing SAP Update workflow.
+                oForm.Items.Item("1").Click();
+            }
+            catch (Exception ex)
+            {
+                if (oForm != null)
+                    _pendingConfirmationForms.Remove(oForm.UniqueID);
+
+                Global.GFunc.ShowError(
+                    $"CAD Confirmation Error: {ex.Message}");
+            }
         }
         //__________________________________________Lost Focus___________________________________________
         private void ETDOCDAT_LostFocusAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
@@ -1280,7 +1505,174 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             finally { if (oForm != null) oForm.Freeze(false); }
         }
 
+
         //__________________________________________User Define____________________________________________
+
+        private void ApplyCADViewMode(SAPbouiCOM.Form oForm)
+        {
+            try
+            {
+                SAPbouiCOM.DBDataSource headerDB =
+                    oForm.DataSources.DBDataSources.Item("@FIL_DH_CADFABCN");
+
+                string status = headerDB.GetValue("U_STATUS", 0).Trim();
+
+                if (status != "C")
+                    return;
+
+                // Disable data-changing action buttons.
+                string[] buttons =
+                {
+            "BTNFETCH",
+            "BTNLDCLR",
+            "BTNLDCAD",
+            "BTNSAVE"
+        };
+
+                foreach (string buttonUID in buttons)
+                {
+                    oForm.Items.Item(buttonUID).Enabled = false;
+                }
+
+                // Disable data-entry matrices.
+                oForm.Items.Item("MTXMRCON").Enabled = false;
+                oForm.Items.Item("MTXCDCON").Enabled = false;
+                oForm.Items.Item("MTXCDCLR").Enabled = false;
+
+                // Disable editing in the CAD consumption grid.
+                SAPbouiCOM.Grid cadGrid =
+                    (SAPbouiCOM.Grid)oForm.Items.Item("GRDCDCON").Specific;
+
+                DisableAllGridColumns(cadGrid);
+
+                // Prevent status changes.
+                oForm.Items.Item("CBSTATUS").Enabled = false;
+
+                // Disable header editing.
+                oForm.Items.Item("ETREMRKS").Enabled = false;
+                oForm.Items.Item("CHKALCLR").Enabled = false;
+
+                // View Mode only after successful persistence.
+                if (oForm.Mode == SAPbouiCOM.BoFormMode.fm_OK_MODE)
+                {
+                    oForm.Mode = SAPbouiCOM.BoFormMode.fm_VIEW_MODE;
+                }
+            }
+            catch (Exception ex)
+            {
+                Global.GFunc.ShowError(
+                    $"CAD View Mode Error: {ex.Message}");
+            }
+        }
+
+
+        private void RestoreCADStatusToDraft(SAPbouiCOM.Form oForm)
+        {
+            try
+            {
+                _isStatusReverting = true;
+
+                SAPbouiCOM.DBDataSource headerDB =
+                    oForm.DataSources.DBDataSources.Item("@FIL_DH_CADFABCN");
+
+                headerDB.SetValue("U_STATUS", 0, "D");
+
+                SAPbouiCOM.ComboBox statusCombo =
+                    (SAPbouiCOM.ComboBox)oForm.Items.Item("CBSTATUS").Specific;
+
+                statusCombo.Select(
+                    "D",
+                    SAPbouiCOM.BoSearchKey.psk_ByValue);
+            }
+            catch (Exception ex)
+            {
+                Global.GFunc.ShowError(
+                    $"CAD Status Restore Error: {ex.Message}");
+            }
+            finally
+            {
+                _isStatusReverting = false;
+            }
+        }
+
+        private bool ValidateCADConfirmation(SAPbouiCOM.Form oForm)
+        {
+            try
+            {
+                SAPbouiCOM.Matrix merchMatrix =
+                    (SAPbouiCOM.Matrix)oForm.Items.Item("MTXMRCON").Specific;
+
+                SAPbouiCOM.Matrix cadMatrix =
+                    (SAPbouiCOM.Matrix)oForm.Items.Item("MTXCDCON").Specific;
+
+                merchMatrix.FlushToDataSource();
+                cadMatrix.FlushToDataSource();
+
+                SAPbouiCOM.DBDataSource merchDB =
+                    oForm.DataSources.DBDataSources.Item("@FIL_DR_CADMFAB");
+
+                SAPbouiCOM.DBDataSource cadDB =
+                    oForm.DataSources.DBDataSources.Item("@FIL_DR_CADFABCN");
+
+                bool hasMerchandise = false;
+                bool hasCADConsumption = false;
+
+                // Check Merchandise Consumption
+                for (int i = 0; i < merchDB.Size; i++)
+                {
+                    string itemCode = merchDB.GetValue("U_ITEMCODE", i).Trim();
+
+                    if (!string.IsNullOrWhiteSpace(itemCode))
+                    {
+                        hasMerchandise = true;
+                        break;
+                    }
+                }
+
+                if (!hasMerchandise)
+                {
+                    Application.SBO_Application.MessageBox(
+                        "Confirmation failed.\n\n" +
+                        "Please enter at least one valid item in Merchandise Consumption.",
+                        1,
+                        "OK");
+
+                    return false;
+                }
+
+                // Check CAD Consumption
+                for (int i = 0; i < cadDB.Size; i++)
+                {
+                    string itemCode = cadDB.GetValue("U_ITEMCODE", i).Trim();
+
+                    if (!string.IsNullOrWhiteSpace(itemCode))
+                    {
+                        hasCADConsumption = true;
+                        break;
+                    }
+                }
+
+                if (!hasCADConsumption)
+                {
+                    Application.SBO_Application.MessageBox(
+                        "Confirmation failed.\n\n" +
+                        "Please enter at least one valid item in CAD Consumption.",
+                        1,
+                        "OK");
+
+                    return false;
+                }
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Global.GFunc.ShowError(
+                    $"CAD Confirmation Validation Error: {ex.Message}");
+
+                return false;
+            }
+        }
 
         private void LoadCADConsumptionDetails(string formUID)
         {
@@ -1658,9 +2050,46 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
 
 
-       
+
 
         // ================= CAD COLOUR / CONSUMPTION HELPERS =================
+
+        private void ApplyCADDraftMode(SAPbouiCOM.Form oForm)
+        {
+            // Restore normal mode for an existing Draft document.
+            oForm.Mode = SAPbouiCOM.BoFormMode.fm_OK_MODE;
+
+            // Restore editable controls.
+            Global.GFunc.SetItemsEnabled(
+                oForm,
+                true,
+                "1",
+                "2",
+                "CBSTATUS",
+                "MTXMRCON",
+                "MTXCDCON",
+                "MTXCDCLR",
+                "BTNFETCH",
+                "BTNLDCLR",
+                "BTNLDCAD",
+                "BTNSAVE",
+                "ETREMRKS",
+                "CHKALCLR"
+            );
+
+            // Preserve existing read-only header fields.
+            Global.GFunc.SetItemsEnabled(
+                oForm,
+                false,
+                "ETDOCNUM",
+                "CBSERIES",
+                "ETDOCDAT",
+                "ETMERCNM",
+                "ETSTYLDS",
+                "ETSTYLCD",
+                "ETDRFTNO"
+            );
+        }
         private static string MatrixText(SAPbouiCOM.Matrix matrix, string column, int row)
         {
             return ((SAPbouiCOM.EditText)matrix.Columns.Item(column).Cells.Item(row).Specific).Value.Trim();
@@ -2261,7 +2690,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 remarksEdit.Top = footerTop + (footerHeight - remarksEdit.Height) / 2;
 
                 remarksLabel.Top = footerTop + (footerHeight - remarksLabel.Height) / 2;
-
+                 
                 // Auto Resize Matrix and Grid Columns
                 AutoResizeAllMatrixAndGridColumns(oForm);
             }

@@ -1472,13 +1472,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                     return;
 
                 // Disable data-changing action buttons.
-                string[] buttons =
-                {
-            "BTNFETCH",
-            "BTNLDCLR",
-            "BTNLDCAD",
-            "BTNSAVE"
-        };
+                string[] buttons ={"BTNFETCH","BTNLDCLR","BTNLDCAD","BTNSAVE"};
 
                 foreach (string buttonUID in buttons)
                 {
@@ -1503,11 +1497,21 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 oForm.Items.Item("ETREMRKS").Enabled = false;
                 oForm.Items.Item("CHKALCLR").Enabled = false;
 
-                // View Mode only after successful persistence.
+                // Apply read-only mode for confirmed documents.
                 if (oForm.Mode == SAPbouiCOM.BoFormMode.fm_OK_MODE)
                 {
                     oForm.Mode = SAPbouiCOM.BoFormMode.fm_VIEW_MODE;
                 }
+
+                // Restore standard SAP navigation menus.
+                oForm.EnableMenu("1282", true);  // Add
+                oForm.EnableMenu("1281", true);  // Find
+
+                // Disable data modification menus.
+                oForm.EnableMenu("1283", false); // Remove
+                oForm.EnableMenu("1287", false); // Duplicate
+                oForm.EnableMenu("1292", false); // Add Row
+                oForm.EnableMenu("1293", false); // Delete Row
             }
             catch (Exception ex)
             {
@@ -1516,6 +1520,78 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             }
         }
 
+
+        public static void ApplyCADAddMode(SAPbouiCOM.Form oForm)
+        {
+            try
+            {
+                if (oForm.Mode != SAPbouiCOM.BoFormMode.fm_ADD_MODE)
+                    return;
+
+                // Restore controls for a new CAD document.
+                Global.GFunc.SetItemsEnabled(
+                    oForm,
+                    true,
+                    "1",
+                    "2",
+                    "CBSTATUS",
+                    "CBSERIES",
+                    "ETDOCDAT",
+                    "ETSTYLCD",
+                    "ETDRFTNO",
+                    "ETMERHN",
+                    "MTXMRCON",
+                    "MTXCDCON",
+                    "MTXCDCLR",
+                    "GRDCDCON",
+                    "BTNFETCH",
+                    "BTNLDCLR",
+                    "BTNLDCAD",
+                    "BTNSAVE",
+                    "ETREMRKS",
+                    "CHKALCLR"
+                );
+
+                // Preserve read-only fields.
+                Global.GFunc.SetItemsEnabled(
+                    oForm,
+                    false,
+                    "ETDOCNUM",
+                    "ETSTYLDS",
+                    "ETMERCNM",
+                    "ETSLCLR",
+                    "ETCDCLR"
+                );
+
+                // Initialize new document status.
+                SAPbouiCOM.DBDataSource headerDB =
+                    oForm.DataSources.DBDataSources.Item("@FIL_DH_CADFABCN");
+
+                headerDB.SetValue("U_STATUS", 0, "D");
+
+                SAPbouiCOM.ComboBox statusCombo =
+                    (SAPbouiCOM.ComboBox)oForm.Items.Item("CBSTATUS").Specific;
+
+                statusCombo.Select("D", SAPbouiCOM.BoSearchKey.psk_ByValue);
+
+                // Clear previous document's tracking information.
+                _cadDeleteContext.Remove(oForm.UniqueID);
+                _cadGridBaseline.Remove(oForm.UniqueID);
+
+                // Initially keep CAD grid columns locked.
+                SAPbouiCOM.Grid oGrid =
+                    (SAPbouiCOM.Grid)oForm.Items.Item("GRDCDCON").Specific;
+
+                for (int i = 0; i < oGrid.Columns.Count; i++)
+                {
+                    oGrid.Columns.Item(i).Editable = false;
+                }
+            }
+            catch (Exception ex)
+            {
+                Global.GFunc.ShowError($"CAD Add Mode Error: {ex.Message}");
+            }
+        }
 
         private void RestoreCADStatusToDraft(SAPbouiCOM.Form oForm)
         {
@@ -1645,7 +1721,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             finally { if (oForm != null) oForm.Freeze(false); }
         }
 
-        private void DisableAllGridColumns(SAPbouiCOM.Grid oGrid)
+        public static void DisableAllGridColumns(SAPbouiCOM.Grid oGrid)
         {
             for (int i = 0; i < oGrid.Columns.Count; i++)
             {
@@ -1804,7 +1880,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
         //    SetGridColumnEditable(oGrid, "UseType Desc", false);
         //}
 
-        private void SetCADConsumptionGridEditableForColour(SAPbouiCOM.Form oForm)
+        public static void SetCADConsumptionGridEditableForColour(SAPbouiCOM.Form oForm)
         {
             try
             {
@@ -1837,7 +1913,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
         }
 
 
-        private void SetGridColumnEditable(SAPbouiCOM.Grid oGrid, string colUID, bool editable)
+        public static void SetGridColumnEditable(SAPbouiCOM.Grid oGrid, string colUID, bool editable)
         {
             try
             {

@@ -1518,6 +1518,7 @@ namespace Apparel_Dynamic_1._0
                                     GRDCDCON.AutoResizeColumns();
 
                                     EnsureLine(oForm, "MTXMRCON", "@FIL_DR_CADMFAB");
+                                    
 
                                     // Series Initialization
                                     if (oForm.Mode == SAPbouiCOM.BoFormMode.fm_ADD_MODE)
@@ -1534,6 +1535,13 @@ namespace Apparel_Dynamic_1._0
 
                                         ((SAPbouiCOM.EditText)oForm.Items.Item("ETSLCLR").Specific).Value = "";
                                         ((SAPbouiCOM.EditText)oForm.Items.Item("ETCDCLR").Specific).Value = "";
+
+                                        Global.GFunc.ReEnableChooseFromList(oForm, "ETSTYLCD", "CFL_STYL", "U_STYLECODE");
+                                        Global.GFunc.ReEnableChooseFromList(oForm, "ETDRFTNO", "CFL_DO", "DocNum");
+                                        Global.GFunc.ReEnableChooseFromList(oForm, "ETMERHN", "CFL_MER", "empID");
+
+                                        CAD.ApplyCADAddMode(oForm);
+                                        CAD.SetCADConsumptionGridEditableForColour(oForm);
                                     }
 
                                 }
@@ -2964,8 +2972,8 @@ namespace Apparel_Dynamic_1._0
         }
 
 
+      
 
-        
 
 
         private void LoadUserBranches(SAPbouiCOM.Form oForm, string comboId)

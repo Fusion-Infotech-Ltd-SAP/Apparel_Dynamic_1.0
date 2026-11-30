@@ -2665,7 +2665,8 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
         //___________________________________________________________________Form Resize_______________________________________________________
 
-        //___________________________________________________________________Form Resize_______________________________________________________
+        //___________________________________________Form Resize___________________________________________
+
         private void Form_ResizeAfter(SAPbouiCOM.SBOItemEventArg pVal)
         {
             SAPbouiCOM.Form oForm = null;
@@ -2674,13 +2675,18 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             try
             {
                 oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
+
                 oForm.Freeze(true);
                 frozen = true;
 
+                int formWidth = oForm.ClientWidth;
                 int formHeight = oForm.ClientHeight;
-                int gap = 10;
 
-                // Header Colour and Size Grids
+                int gap = 10;
+                int margin = 10;
+
+                //________________________________ Header Grids __________________________________
+
                 SAPbouiCOM.Item grdClr = oForm.Items.Item("GRDSCLR");
                 SAPbouiCOM.Item grdSize = oForm.Items.Item("GRDSIZE");
                 SAPbouiCOM.Item etStntry = oForm.Items.Item("ETSTNTRY");
@@ -2688,164 +2694,282 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
                 grdClr.Top = 31;
                 grdClr.Left = etStntry.Left + etStntry.Width + 35;
-                grdClr.Width = 235;
+                grdClr.Width = 180;
                 grdClr.Height = 122;
 
                 grdSize.Top = 28;
-                grdSize.Left = grdClr.Left + grdClr.Width + 20;
-                grdSize.Width = Math.Max(120, stDocDate.Left - grdSize.Left - 15);
-                grdSize.Height = 130;
+                grdSize.Left = grdClr.Left + grdClr.Width + 35;
+                grdSize.Width = Math.Max(120, stDocDate.Left - grdSize.Left - 45);
+                grdSize.Height = 134;
 
-                // Footer Controls
+
+                //________________________________ Header Status __________________________________
+
+                SAPbouiCOM.Item stMerStatus = oForm.Items.Item("STMERSTS");
+                SAPbouiCOM.Item stCadStatus = oForm.Items.Item("STCADSTS");
+
+                stMerStatus.Left = stDocDate.Left + 5;
+                stMerStatus.Top = 90;
+                stMerStatus.Width = Math.Max(
+                    120,
+                    formWidth - stMerStatus.Left - 20
+                );
+                stMerStatus.Height = 14;
+
+                stCadStatus.Left = stMerStatus.Left;
+                stCadStatus.Top = stMerStatus.Top + 18;
+                stCadStatus.Width = stMerStatus.Width;
+                stCadStatus.Height = 14;
+
+
+                //________________________________ Footer Controls __________________________________
+
                 SAPbouiCOM.Item btnAdd = oForm.Items.Item("1");
                 SAPbouiCOM.Item btnCancel = oForm.Items.Item("2");
+
                 SAPbouiCOM.Item remarksLabel = oForm.Items.Item("STREMRKS");
                 SAPbouiCOM.Item remarksEdit = oForm.Items.Item("ETREMRKS");
 
                 int footerHeight = Math.Max(btnAdd.Height, remarksEdit.Height);
                 int footerTop = formHeight - footerHeight - 12;
 
-                // Tab Container
+
+                //________________________________ Tab Container __________________________________
+
                 SAPbouiCOM.Item tab = oForm.Items.Item("Item_8");
 
-                tab.Width = Math.Max(760, oForm.Width - 38);
+                tab.Width = Math.Max(760, formWidth - tab.Left - 12);
                 tab.Height = Math.Max(190, footerTop - tab.Top - 8);
 
-                // Folder Captions
+
+                //________________________________ Folder Captions __________________________________
+
                 SAPbouiCOM.Item folderMer = oForm.Items.Item("FOLMERCON");
                 SAPbouiCOM.Item folderCad = oForm.Items.Item("FOLCANCN");
+                SAPbouiCOM.Item folderTemp = oForm.Items.Item("FOLTEMP");
 
                 folderMer.Width = 210;
                 folderCad.Width = 165;
+                folderTemp.Width = 80;
 
-                // Common Content Area
+
+                //________________________________ Common Content Area __________________________________
+
                 int contentTop = tab.Top + 20;
                 int contentBottom = tab.Top + tab.Height - 12;
-                int contentHeight = Math.Max(70, contentBottom - contentTop);
 
-                // Merchandise Consumption Matrix
+                int contentHeight = Math.Max(
+                    70,
+                    contentBottom - contentTop
+                );
+
+
+                //________________________________ Merchandise Consumption __________________________________
+
                 SAPbouiCOM.Item mtxMrCon = oForm.Items.Item("MTXMRCON");
 
                 mtxMrCon.Top = contentTop;
                 mtxMrCon.Left = tab.Left + 15;
-                mtxMrCon.Width = Math.Max(300, tab.Width - 30);
+
+                mtxMrCon.Width = Math.Max(
+                    300,
+                    tab.Width - 30
+                );
+
                 mtxMrCon.Height = contentHeight;
 
-                // CAD Consumption Controls
+
+                //________________________________ CAD Consumption Controls __________________________________
+
                 SAPbouiCOM.Item mtxCdClr = oForm.Items.Item("MTXCDCLR");
+
                 SAPbouiCOM.Item stCdClr = oForm.Items.Item("STCDCLR");
                 SAPbouiCOM.Item etCdClr = oForm.Items.Item("ETCDCLR");
+
                 SAPbouiCOM.Item grdCdCon = oForm.Items.Item("GRDCDCON");
                 SAPbouiCOM.Item chkAllClr = oForm.Items.Item("CHKALCLR");
 
                 SAPbouiCOM.Item btnLoadClr = oForm.Items.Item("BTNLDCLR");
                 SAPbouiCOM.Item btnLoadCad = oForm.Items.Item("BTNLDCAD");
+                SAPbouiCOM.Item btnRefresh = oForm.Items.Item("BTNRFRSH");
                 SAPbouiCOM.Item btnSave = oForm.Items.Item("BTNSAVE");
 
-                int leftMatrixWidth = 310;
+                int leftMatrixWidth = 210;
+
                 int labelTop = contentTop;
                 int gridTop = labelTop + 24;
-                int gridHeight = Math.Max(65, contentBottom - gridTop - 30);
 
-                // CAD Colour Matrix
+                int actionButtonHeight = 15;
+
+                int buttonTop = contentBottom - actionButtonHeight;
+
+                int gridHeight = Math.Max(
+                    65,
+                    buttonTop - gridTop - 8
+                );
+
+
+                //________________________________ CAD Colour Matrix __________________________________
+
                 mtxCdClr.Top = labelTop;
                 mtxCdClr.Left = tab.Left + 10;
-                mtxCdClr.Width = leftMatrixWidth;
-                mtxCdClr.Height = gridHeight + 10;
 
-                // CAD Consumption Grid
+                mtxCdClr.Width = leftMatrixWidth;
+                mtxCdClr.Height = Math.Max(
+                    65,
+                    buttonTop - labelTop - 8
+                );
+
+
+                //________________________________ Selected Colour __________________________________
+
+                stCdClr.Top = labelTop;
+                stCdClr.Left = mtxCdClr.Left + mtxCdClr.Width + gap;
+                stCdClr.Width = 90;
+
+                etCdClr.Top = labelTop;
+                etCdClr.Left = stCdClr.Left + stCdClr.Width + 5;
+                etCdClr.Width = 80;
+
+
+                //________________________________ Applicable For All Colour __________________________________
+
+                chkAllClr.Top = labelTop;
+                chkAllClr.Left = etCdClr.Left + etCdClr.Width + gap;
+
+                chkAllClr.Width = 166;
+                chkAllClr.Height = etCdClr.Height;
+
+
+                //________________________________ Load CAD Button __________________________________
+
+                btnLoadCad.Width = 65;
+                btnLoadCad.Height = actionButtonHeight;
+
+                btnLoadCad.Top = labelTop;
+
+                btnLoadCad.Left =
+                    chkAllClr.Left + chkAllClr.Width + gap;
+
+
+                //________________________________ CAD Consumption Grid __________________________________
+
                 grdCdCon.Top = gridTop;
-                grdCdCon.Left = mtxCdClr.Left + mtxCdClr.Width + gap;
+
+                grdCdCon.Left =
+                    mtxCdClr.Left + mtxCdClr.Width + gap;
+
                 grdCdCon.Width = Math.Max(
                     140,
                     tab.Left + tab.Width - grdCdCon.Left - 15
                 );
+
                 grdCdCon.Height = gridHeight;
 
-                // Selected Colour Label
-                stCdClr.Top = labelTop;
-                stCdClr.Left = grdCdCon.Left;
-                stCdClr.Width = 105;
 
-                // Selected Colour EditText
-                etCdClr.Top = labelTop;
-                etCdClr.Left = stCdClr.Left + stCdClr.Width + 5;
-                etCdClr.Width = 110;
+                //________________________________ Load Colour Button __________________________________
 
-                // Applicable For ALL Colour Checkbox
-                chkAllClr.Top = etCdClr.Top;
-                chkAllClr.Left = etCdClr.Left + etCdClr.Width + gap;
-                chkAllClr.Width = 166;
-                chkAllClr.Height = etCdClr.Height;
+                btnLoadClr.Width = 85;
+                btnLoadClr.Height = actionButtonHeight;
 
-                // CAD Action Button Dimensions
-                btnLoadClr.Width = 90;
-                btnLoadCad.Width = 75;
+                btnLoadClr.Top = buttonTop;
+                btnLoadClr.Left = mtxCdClr.Left;
+
+
+                //________________________________ Save Button __________________________________
+
                 btnSave.Width = 65;
+                btnSave.Height = actionButtonHeight;
 
-                // Common Button Height
-                btnLoadClr.Height = btnSave.Height;
-                btnLoadCad.Height = btnSave.Height;
+                btnSave.Top = buttonTop;
 
-                // CAD Action Buttons - Vertical Alignment
-                btnSave.Top = contentBottom - btnSave.Height;
-                btnLoadCad.Top = btnSave.Top;
-                btnLoadClr.Top = btnSave.Top;
+                btnSave.Left =
+                    tab.Left + tab.Width - 15 - btnSave.Width;
 
-                // CAD Action Buttons - Horizontal Alignment
-                // Right to Left: SAVE -> LOAD CAD -> Load Colour
-                btnSave.Left = tab.Left + tab.Width - 15 - btnSave.Width;
 
-                btnLoadCad.Left = btnSave.Left - gap - btnLoadCad.Width;
+                //________________________________ Refresh Button __________________________________
 
-                btnLoadClr.Left = btnLoadCad.Left - gap - btnLoadClr.Width;
+                btnRefresh.Width = 65;
+                btnRefresh.Height = actionButtonHeight;
 
-                // Temporary Matrix
+                btnRefresh.Top = buttonTop;
+
+                btnRefresh.Left =
+                    btnSave.Left - 3 - btnRefresh.Width;
+
+
+                //________________________________ Temporary Matrix __________________________________
+
                 SAPbouiCOM.Item mtxCdCon = oForm.Items.Item("MTXCDCON");
 
                 mtxCdCon.Top = contentTop;
                 mtxCdCon.Left = tab.Left + 15;
-                mtxCdCon.Width = Math.Max(300, tab.Width - 30);
+
+                mtxCdCon.Width = Math.Max(
+                    300,
+                    tab.Width - 30
+                );
+
                 mtxCdCon.Height = contentHeight;
 
-                // Bottom Add / Cancel Buttons
+
+                //________________________________ Bottom Add / Cancel __________________________________
+
                 btnAdd.Left = 13;
                 btnCancel.Left = btnAdd.Left + btnAdd.Width + 3;
 
-                btnAdd.Top = footerTop + (footerHeight - btnAdd.Height) / 2;
-                btnCancel.Top = footerTop + (footerHeight - btnCancel.Height) / 2;
+                btnAdd.Top =
+                    footerTop + (footerHeight - btnAdd.Height) / 2;
 
-                // Remarks Footer Controls
-                remarksLabel.Left = btnCancel.Left + btnCancel.Width + 90;
-                remarksEdit.Left = remarksLabel.Left + remarksLabel.Width + 8;
+                btnCancel.Top =
+                    footerTop + (footerHeight - btnCancel.Height) / 2;
+
+
+                //________________________________ Remarks Footer __________________________________
+
+                remarksLabel.Left =
+                    btnCancel.Left + btnCancel.Width + 90;
+
+                remarksEdit.Left =
+                    remarksLabel.Left + remarksLabel.Width + 8;
 
                 remarksEdit.Width = Math.Max(
                     160,
-                    Math.Min(407, tab.Left + tab.Width - remarksEdit.Left - 20)
+                    Math.Min(
+                        407,
+                        tab.Left + tab.Width - remarksEdit.Left - 20
+                    )
                 );
 
-                remarksEdit.Top = footerTop + (footerHeight - remarksEdit.Height) / 2;
+                remarksEdit.Top =
+                    footerTop + (footerHeight - remarksEdit.Height) / 2;
 
-                remarksLabel.Top = footerTop + (footerHeight - remarksLabel.Height) / 2;
-                 
-                // Auto Resize Matrix and Grid Columns
+                remarksLabel.Top =
+                    footerTop + (footerHeight - remarksLabel.Height) / 2;
+
+
+                //________________________________ Resize Matrix / Grid Columns __________________________________
+
                 AutoResizeAllMatrixAndGridColumns(oForm);
             }
             catch (Exception ex)
             {
-                Global.GFunc.ShowError($"CAD Form Resize Error: {ex.Message}");
+                Global.GFunc.ShowError(
+                    $"CAD Form Resize Error: {ex.Message}"
+                );
             }
             finally
             {
                 if (frozen && oForm != null)
+                {
                     oForm.Freeze(false);
+                }
             }
         }
 
-        private SAPbouiCOM.Button Button0;
-        private SAPbouiCOM.StaticText StaticText0;
-        private SAPbouiCOM.StaticText StaticText1;
 
+
+        //___________________________________________________________________Form Resize_______________________________________________________
         //private void Form_ResizeAfter(SAPbouiCOM.SBOItemEventArg pVal)
         //{
         //    SAPbouiCOM.Form oForm = null;
@@ -2916,9 +3040,11 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
         //        SAPbouiCOM.Item stCdClr = oForm.Items.Item("STCDCLR");
         //        SAPbouiCOM.Item etCdClr = oForm.Items.Item("ETCDCLR");
         //        SAPbouiCOM.Item grdCdCon = oForm.Items.Item("GRDCDCON");
+        //        SAPbouiCOM.Item chkAllClr = oForm.Items.Item("CHKALCLR");
+
+        //        SAPbouiCOM.Item btnLoadClr = oForm.Items.Item("BTNLDCLR");
         //        SAPbouiCOM.Item btnLoadCad = oForm.Items.Item("BTNLDCAD");
         //        SAPbouiCOM.Item btnSave = oForm.Items.Item("BTNSAVE");
-        //        SAPbouiCOM.Item btnLoadClr = oForm.Items.Item("BTNLDCLR");
 
         //        int leftMatrixWidth = 310;
         //        int labelTop = contentTop;
@@ -2934,33 +3060,49 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
         //        // CAD Consumption Grid
         //        grdCdCon.Top = gridTop;
         //        grdCdCon.Left = mtxCdClr.Left + mtxCdClr.Width + gap;
-        //        grdCdCon.Width = Math.Max(140, tab.Left + tab.Width - grdCdCon.Left - 15);
+        //        grdCdCon.Width = Math.Max(
+        //            140,
+        //            tab.Left + tab.Width - grdCdCon.Left - 15
+        //        );
         //        grdCdCon.Height = gridHeight;
 
-        //        // Selected Colour
+        //        // Selected Colour Label
         //        stCdClr.Top = labelTop;
         //        stCdClr.Left = grdCdCon.Left;
         //        stCdClr.Width = 105;
 
+        //        // Selected Colour EditText
         //        etCdClr.Top = labelTop;
         //        etCdClr.Left = stCdClr.Left + stCdClr.Width + 5;
         //        etCdClr.Width = 110;
 
-        //        // Load Colour Button
-        //        btnLoadClr.Width = 90;
-        //        btnLoadClr.Height = etCdClr.Height;
-        //        btnLoadClr.Top = etCdClr.Top;
-        //        btnLoadClr.Left = etCdClr.Left + etCdClr.Width + 10;
+        //        // Applicable For ALL Colour Checkbox
+        //        chkAllClr.Top = etCdClr.Top;
+        //        chkAllClr.Left = etCdClr.Left + etCdClr.Width + gap;
+        //        chkAllClr.Width = 166;
+        //        chkAllClr.Height = etCdClr.Height;
 
-        //        // Load CAD and Save Buttons
+        //        // CAD Action Button Dimensions
+        //        btnLoadClr.Width = 90;
         //        btnLoadCad.Width = 75;
         //        btnSave.Width = 65;
 
-        //        btnSave.Top = contentBottom - 18;
-        //        btnLoadCad.Top = btnSave.Top;
+        //        // Common Button Height
+        //        btnLoadClr.Height = btnSave.Height;
+        //        btnLoadCad.Height = btnSave.Height;
 
+        //        // CAD Action Buttons - Vertical Alignment
+        //        btnSave.Top = contentBottom - btnSave.Height;
+        //        btnLoadCad.Top = btnSave.Top;
+        //        btnLoadClr.Top = btnSave.Top;
+
+        //        // CAD Action Buttons - Horizontal Alignment
+        //        // Right to Left: SAVE -> LOAD CAD -> Load Colour
         //        btnSave.Left = tab.Left + tab.Width - 15 - btnSave.Width;
+
         //        btnLoadCad.Left = btnSave.Left - gap - btnLoadCad.Width;
+
+        //        btnLoadClr.Left = btnLoadCad.Left - gap - btnLoadClr.Width;
 
         //        // Temporary Matrix
         //        SAPbouiCOM.Item mtxCdCon = oForm.Items.Item("MTXCDCON");
@@ -2981,7 +3123,11 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
         //        remarksLabel.Left = btnCancel.Left + btnCancel.Width + 90;
         //        remarksEdit.Left = remarksLabel.Left + remarksLabel.Width + 8;
 
-        //        remarksEdit.Width = Math.Max(160, Math.Min(407, tab.Left + tab.Width - remarksEdit.Left - 20));
+        //        remarksEdit.Width = Math.Max(
+        //            160,
+        //            Math.Min(407, tab.Left + tab.Width - remarksEdit.Left - 20)
+        //        );
+
         //        remarksEdit.Top = footerTop + (footerHeight - remarksEdit.Height) / 2;
 
         //        remarksLabel.Top = footerTop + (footerHeight - remarksLabel.Height) / 2;
@@ -2999,6 +3145,10 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
         //            oForm.Freeze(false);
         //    }
         //}
+
+
+
+
 
 
     }

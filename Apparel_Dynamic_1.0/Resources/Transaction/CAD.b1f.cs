@@ -1904,7 +1904,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
                 // Enable only the permitted input columns.
                 SetGridColumnEditable(oGrid, "Consumption", true);
-                SetGridColumnEditable(oGrid, "Shrinkage", true);
+                //SetGridColumnEditable(oGrid, "Shrinkage", true);
                 SetGridColumnEditable(oGrid, "Wastage", true);
                 SetGridColumnEditable(oGrid, "Remarks", true);
             }

@@ -1872,6 +1872,10 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 if (!CheckCADGridSaved(oForm)) return BubbleEvent = false;
                 if (!ValidateCADColourConsistency(oForm)) return BubbleEvent = false;
 
+                // Validate permanent Merchandise row references.
+                if (!ValidateMerchandiseRowReferences(oForm))
+                    return BubbleEvent = false;
+
                 PreventEmptyLastRow(oForm, "@FIL_DR_CADMFAB", MTXMRCON, "U_ITEMCODE");
                 PreventEmptyLastRow(oForm, "@FIL_DR_CADFABCL", MTXCDCLR, "U_COLORCODE");
                 PreventEmptyLastRow(oForm, "@FIL_DR_CADFABCN", MTXCDCON, "U_ITEMCODE");
@@ -2150,6 +2154,50 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             if (string.IsNullOrWhiteSpace(rowRef))
             {
                 db.SetValue("U_ROWREF",rowIndex,Guid.NewGuid().ToString("N"));
+            }
+        }
+
+        private static bool ValidateMerchandiseRowReferences(SAPbouiCOM.Form oForm)
+        {
+            try
+            {
+                SAPbouiCOM.Matrix matrix =(SAPbouiCOM.Matrix)oForm.Items.Item("MTXMRCON").Specific;
+                SAPbouiCOM.DBDataSource db =oForm.DataSources.DBDataSources.Item("@FIL_DR_CADMFAB");
+
+                matrix.FlushToDataSource();
+
+                var references = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+                for (int i = 0; i < db.Size; i++)
+                {
+                    string itemCode =db.GetValue("U_ITEMCODE", i).Trim();
+
+                    // Ignore empty merchandise rows.
+                    if (string.IsNullOrWhiteSpace(itemCode))
+                        continue;
+
+                    // Ensure a permanent reference exists.
+                    EnsureMerchandiseRowReference(db, i);
+
+                    string rowRef = db.GetValue("U_ROWREF", i).Trim();
+
+                    // Prevent duplicate merchandise references.
+                    if (!references.Add(rowRef))
+                    {
+                        Global.GFunc.ShowError($"Duplicate Merchandise Row Reference found at row {i + 1}.");
+                        return false;
+                    }
+                }
+                matrix.LoadFromDataSource();
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Global.GFunc.ShowError(
+                    $"Merchandise Reference Validation Error: {ex.Message}");
+
+                return false;
             }
         }
 

@@ -1126,6 +1126,20 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
                     oMatrix.LoadFromDataSource();
                 }
+                //else if (pVal.ColUID == "CLITMCOD")
+                //{
+                //    string itemCode = dt.GetValue("ItemCode", 0).ToString().Trim();
+                //    string itemDesc = dt.GetValue("ItemName", 0).ToString().Trim();
+                //    string itemUom = dt.GetValue("InvntryUom", 0).ToString().Trim();
+
+                //    db.SetValue("U_ITEMCODE", dbRow, itemCode);
+                //    db.SetValue("U_ITEMNAME", dbRow, itemDesc);
+                //    db.SetValue("U_UOM", dbRow, itemUom);
+
+                //    oMatrix.LoadFromDataSource();
+
+                //    AddLineIfLastRowHasValue(oForm, "MTXMRCON", "@FIL_DR_CADMFAB", "U_ITEMCODE");
+                //}
                 else if (pVal.ColUID == "CLITMCOD")
                 {
                     string itemCode = dt.GetValue("ItemCode", 0).ToString().Trim();
@@ -1136,9 +1150,12 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                     db.SetValue("U_ITEMNAME", dbRow, itemDesc);
                     db.SetValue("U_UOM", dbRow, itemUom);
 
+                    // Generate permanent Merchandise row reference.
+                    EnsureMerchandiseRowReference(db, dbRow);
+
                     oMatrix.LoadFromDataSource();
 
-                    AddLineIfLastRowHasValue(oForm, "MTXMRCON", "@FIL_DR_CADMFAB", "U_ITEMCODE");
+                    AddLineIfLastRowHasValue(oForm,"MTXMRCON","@FIL_DR_CADMFAB","U_ITEMCODE");
                 }
             }
             catch (Exception ex)
@@ -2116,6 +2133,25 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
 
         // ================= CAD COLOUR / CONSUMPTION HELPERS =================
+
+        private static void EnsureMerchandiseRowReference(SAPbouiCOM.DBDataSource db, int rowIndex)
+        {
+            if (rowIndex < 0 || rowIndex >= db.Size)
+                return;
+
+            string itemCode = db.GetValue("U_ITEMCODE", rowIndex).Trim();
+
+            if (string.IsNullOrWhiteSpace(itemCode))
+                return;
+
+            string rowRef = db.GetValue("U_ROWREF", rowIndex).Trim();
+
+            // Generate reference only if it does not already exist.
+            if (string.IsNullOrWhiteSpace(rowRef))
+            {
+                db.SetValue("U_ROWREF",rowIndex,Guid.NewGuid().ToString("N"));
+            }
+        }
 
         private void ApplyCADDraftMode(SAPbouiCOM.Form oForm)
         {

@@ -1949,34 +1949,102 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             }
         }
 
-        private void LoadCADConsumptionByBaseColour(SAPbouiCOM.Form oForm, string colourCode)
+        private void LoadCADConsumptionByBaseColour(SAPbouiCOM.Form oForm,string colourCode)
         {
-            SAPbouiCOM.Matrix merch = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXMRCON").Specific;
-            SAPbouiCOM.Matrix colours = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXCDCLR").Specific;
+            SAPbouiCOM.Matrix merch =(SAPbouiCOM.Matrix)oForm.Items.Item("MTXMRCON").Specific;
+
+            SAPbouiCOM.Matrix colours =(SAPbouiCOM.Matrix)oForm.Items.Item("MTXCDCLR").Specific;
+
             SAPbouiCOM.Matrix stored = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXCDCON").Specific;
-            merch.FlushToDataSource(); stored.FlushToDataSource();
+
+            merch.FlushToDataSource();
+            stored.FlushToDataSource();
+
             var existing = ReadStoredCAD(oForm);
+
+            // Historical records must be initialized before reference-based loading.
+            bool hasMissingReferences = existing.Any(x => string.IsNullOrWhiteSpace(x["MerchRef"]));
+
+            if (hasMissingReferences)
+            {
+                throw new InvalidOperationException(
+                    "Historical CAD records contain missing Merchandise references. " +
+                    "Reference initialization is required before loading CAD.");
+            }
+
+            var references = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            // Validate source Merchandise references.
+            for (int row = 1; row <= merch.RowCount; row++)
+            {
+                string itemCode =MatrixText(merch, "CLITMCOD", row);
+
+                if (string.IsNullOrWhiteSpace(itemCode))
+                    continue;
+
+                string merchRef =MatrixText(merch, "CLROWREF", row);
+
+                if (string.IsNullOrWhiteSpace(merchRef))
+                {
+                    throw new InvalidOperationException($"Merchandise reference is missing at row {row}.");
+                }
+
+                if (!references.Add(merchRef))
+                {
+                    throw new InvalidOperationException($"Duplicate Merchandise reference found at row {row}.");
+                }
+            }
+
             var groups = ReadCADColours(colours);
             bool isAll = IsAllCADColour(colourCode);
-            var selectedGroups = isAll ? groups.Where(x => !IsAllCADColour(x)).ToList() : new List<string> { colourCode };
+
+            var selectedGroups = isAll
+                ? groups.Where(x => !IsAllCADColour(x)).ToList()
+                : new List<string> { colourCode };
+
             var result = new List<Dictionary<string, string>>();
+
             foreach (string group in selectedGroups)
             {
                 bool wantChecked = !IsNoCADColour(group);
+
                 for (int row = 1; row <= merch.RowCount; row++)
                 {
-                    string code = MatrixText(merch, "CLITMCOD", row);
-                    if (string.IsNullOrWhiteSpace(code) || IsMerchChecked(merch, row) != wantChecked) continue;
-                    string useType = MatrixText(merch, "CLUSETYP", row);
-                    string position = MatrixText(merch, "CLPOS", row);
-                    var saved = existing.FirstOrDefault(x => SameCADKey(x, group, useType, code, position));
-                    result.Add(saved != null ? new Dictionary<string, string>(saved) : NewCADFromMerch(merch, row, group));
+                    string code =MatrixText(merch, "CLITMCOD", row);
+                    if (string.IsNullOrWhiteSpace(code))
+                        continue;
+
+                    if (IsMerchChecked(merch, row) != wantChecked)
+                        continue;
+
+                    string merchRef =MatrixText(merch, "CLROWREF", row);
+
+                    // Match using permanent Merchandise reference and colour.
+                    var matches = existing
+                        .Where(x => SameCADReference(x, group, merchRef))
+                        .ToList();
+
+                    // Prevent ambiguous saved CAD records.
+                    if (matches.Count > 1)
+                    {
+                        throw new InvalidOperationException($"Duplicate CAD records found for item {code} " + $"and colour {group}.");
+                    }
+
+                    var saved = matches.FirstOrDefault();
+                    if (saved != null)
+                    {
+                        result.Add(new Dictionary<string, string>(saved));
+                    }
+                    else
+                    {
+                        result.Add(NewCADFromMerch(merch, row, group));
+                    }
                 }
             }
             FillCADGrid(oForm, result, false);
             RememberCADGrid(oForm);
         }
-        
+
         private void PreventEmptyLastRow(SAPbouiCOM.Form oForm, string dbDatasourceUID, SAPbouiCOM.Matrix matrix, string columnName)
         {
             SAPbouiCOM.DBDataSource oDB = oForm.DataSources.DBDataSources.Item(dbDatasourceUID);
@@ -2370,6 +2438,21 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                    row["Position"].Equals(position, StringComparison.OrdinalIgnoreCase);
         }
 
+        private static bool SameCADReference(Dictionary<string, string> row,string colour,string merchRef)
+        {
+            if (string.IsNullOrWhiteSpace(merchRef))
+                return false;
+
+            if (!row.TryGetValue("MerchRef", out string savedRef))
+                return false;
+
+            if (string.IsNullOrWhiteSpace(savedRef))
+                return false;
+
+            return string.Equals(savedRef,merchRef, StringComparison.OrdinalIgnoreCase) &&
+                   string.Equals(row["BSCLR"],colour,StringComparison.OrdinalIgnoreCase);
+        }
+
         private static List<Dictionary<string, string>> ReadStoredCAD(SAPbouiCOM.Form form)
         {
             SAPbouiCOM.DBDataSource db = form.DataSources.DBDataSources.Item("@FIL_DR_CADFABCN");
@@ -2461,24 +2544,17 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
         private static bool ValidateCADColourConsistency(SAPbouiCOM.Form form)
         {
-            SAPbouiCOM.Matrix merch =
-                (SAPbouiCOM.Matrix)form.Items.Item("MTXMRCON").Specific;
-
-            SAPbouiCOM.Matrix colours =
-                (SAPbouiCOM.Matrix)form.Items.Item("MTXCDCLR").Specific;
-
-            SAPbouiCOM.Matrix stored =
-                (SAPbouiCOM.Matrix)form.Items.Item("MTXCDCON").Specific;
+            SAPbouiCOM.Matrix merch =(SAPbouiCOM.Matrix)form.Items.Item("MTXMRCON").Specific;
+            SAPbouiCOM.Matrix colours =(SAPbouiCOM.Matrix)form.Items.Item("MTXCDCLR").Specific;
+            SAPbouiCOM.Matrix stored =(SAPbouiCOM.Matrix)form.Items.Item("MTXCDCON").Specific;
 
             merch.FlushToDataSource();
             stored.FlushToDataSource();
 
             var groups = ReadCADColours(colours);
-
             bool uncheckedItems = false;
 
-            var allowed = new HashSet<string>(
-                StringComparer.OrdinalIgnoreCase);
+            var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             // Get allowed CAD colours.
             foreach (string group in groups)
@@ -2507,8 +2583,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             // Validate NoColour applicability.
             if (uncheckedItems != allowed.Contains("NoColour"))
             {
-                Global.GFunc.ShowError(
-                    "Merchandise colour applicability has changed. " +
+                Global.GFunc.ShowError("Merchandise colour applicability has changed. " +
                     "Please click Load Colour before saving.");
 
                 return false;

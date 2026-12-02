@@ -471,69 +471,179 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             finally { if (oForm != null) oForm.Freeze(false); }
         }
 
-
         private void BTNLDCLR_PressedAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
         {
             SAPbouiCOM.Form form = null;
+            bool frozen = false;
+
             try
             {
                 form = Application.SBO_Application.Forms.Item(pVal.FormUID);
-                if (!CheckCADGridSaved(form)) return;
+
+                SAPbouiCOM.DBDataSource headerDB = form.DataSources.DBDataSources.Item("@FIL_DH_CADFABCN");
+
+                // Allow changes only in editable Draft documents.
+                if (headerDB.GetValue("U_STATUS", 0).Trim() != "D" ||
+                    form.Mode == SAPbouiCOM.BoFormMode.fm_VIEW_MODE ||
+                    form.Mode == SAPbouiCOM.BoFormMode.fm_FIND_MODE)
+                    return;
+
+                if (!CheckCADGridSaved(form))
+                    return;
+
                 SAPbouiCOM.DataTable dtClr = form.DataSources.DataTables.Item("DT_CLR");
                 SAPbouiCOM.Matrix merch = (SAPbouiCOM.Matrix)form.Items.Item("MTXMRCON").Specific;
                 SAPbouiCOM.Matrix colours = (SAPbouiCOM.Matrix)form.Items.Item("MTXCDCLR").Specific;
+
                 var codes = new List<Tuple<string, string>>();
-                bool hasUnchecked = false, hasMerch = false;
+                var uniqueColours = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+                bool hasMerch = false;
+                bool hasUnchecked = false;
+
+                // Check Merchandise materials and colour applicability.
                 for (int i = 1; i <= merch.RowCount; i++)
                 {
-                    if (string.IsNullOrWhiteSpace(MatrixText(merch, "CLITMCOD", i))) continue;
+                    if (string.IsNullOrWhiteSpace(MatrixText(merch, "CLITMCOD", i)))
+                        continue;
+
                     hasMerch = true;
-                    if (!IsMerchChecked(merch, i)) hasUnchecked = true;
+
+                    if (!IsMerchChecked(merch, i))
+                        hasUnchecked = true;
                 }
-                if (!hasMerch) { Global.GFunc.ShowError("Please enter Merchandise Consumption items first."); return; }
+
+                if (!hasMerch)
+                {
+                    Global.GFunc.ShowError("Please enter Merchandise Consumption items first.");
+                    return;
+                }
+
+                // Fetch individual colours from Draft Order.
                 for (int i = 0; i < dtClr.Rows.Count; i++)
                 {
                     string code = dtClr.GetValue("Colour Code", i).ToString().Trim();
                     string name = dtClr.GetValue("Colour Name", i).ToString().Trim();
-                    if (!string.IsNullOrWhiteSpace(code) && !IsAllCADColour(code) && !IsNoCADColour(code) && !codes.Any(x => x.Item1.Equals(code, StringComparison.OrdinalIgnoreCase))) codes.Add(Tuple.Create(code, name));
+
+                    if (string.IsNullOrWhiteSpace(code) || IsAllCADColour(code) || IsNoCADColour(code))
+                        continue;
+
+                    if (uniqueColours.Add(code))
+                        codes.Add(Tuple.Create(code, name));
                 }
-                if (codes.Count == 0) { Global.GFunc.ShowError("Please click FETCH to load the available colours first."); return; }
-                SAPbouiCOM.Matrix storedMatrix = (SAPbouiCOM.Matrix)form.Items.Item("MTXCDCON").Specific;
-                storedMatrix.FlushToDataSource();
-                var previouslySaved = ReadStoredCAD(form);
-                var stale = previouslySaved.Where(x => !codes.Any(c => c.Item1.Equals(x["BSCLR"], StringComparison.OrdinalIgnoreCase)) && !IsNoCADColour(x["BSCLR"]) ||
-                    !Enumerable.Range(1, merch.RowCount).Any(i => MatrixText(merch, "CLITMCOD", i).Equals(x["ItemCode"], StringComparison.OrdinalIgnoreCase) && MatrixText(merch, "CLPOS", i).Equals(x["Position"], StringComparison.OrdinalIgnoreCase) && IsMerchChecked(merch, i) != IsNoCADColour(x["BSCLR"]))).ToList();
-                if (stale.Count > 0)
+
+                if (codes.Count == 0)
                 {
-                    int answer = Application.SBO_Application.MessageBox($"{stale.Count} previously saved CAD consumption row(s) conflict with the current merchandise colour applicability. Remove those rows from the working document? Values will NOT be transferred. Click SAP Update to commit.", 1, "Remove", "Cancel");
-                    if (answer != 1) return;
+                    Global.GFunc.ShowError("Please click FETCH to load the available colours first.");
+                    return;
                 }
+
+                // Add NoColour only when non-colour-applicable materials exist.
+                if (hasUnchecked)
+                    codes.Add(Tuple.Create("NoColour", "NoColour"));
+
                 form.Freeze(true);
-                merch.FlushToDataSource();
-                colours.FlushToDataSource();
-                if (stale.Count > 0)
-                {
-                    previouslySaved.RemoveAll(x => stale.Contains(x));
-                    WriteStoredCAD(form, previouslySaved);
-                    FillCADGrid(form, new List<Dictionary<string, string>>(), false);
-                    RememberCADGrid(form);
-                    ((SAPbouiCOM.EditText)form.Items.Item("ETCDCLR").Specific).Value = "";
-                }
+                frozen = true;
+
+                // Update CAD Colour matrix only.
                 SAPbouiCOM.DBDataSource db = form.DataSources.DBDataSources.Item("@FIL_DR_CADFABCL");
+
                 db.Clear();
-                codes.Add(Tuple.Create("ALLColour", "ALLColour"));
-                if (hasUnchecked) codes.Add(Tuple.Create("NoColour", "NoColour"));
+
                 for (int i = 0; i < codes.Count; i++)
                 {
-                    db.InsertRecord(i); db.SetValue("LineId", i, (i + 1).ToString()); db.SetValue("U_COLORCODE", i, codes[i].Item1); db.SetValue("U_COLORNAME", i, codes[i].Item2);
+                    db.InsertRecord(i);
+                    db.SetValue("LineId", i, (i + 1).ToString());
+                    db.SetValue("U_COLORCODE", i, codes[i].Item1);
+                    db.SetValue("U_COLORNAME", i, codes[i].Item2);
                 }
-                colours.LoadFromDataSource(); colours.AutoResizeColumns();
-                if (form.Mode == SAPbouiCOM.BoFormMode.fm_OK_MODE) form.Mode = SAPbouiCOM.BoFormMode.fm_UPDATE_MODE;
+
+                colours.LoadFromDataSource();
+                colours.AutoResizeColumns();
+
+                // Clear the selection and prevent saving an outdated grid view.
+                ((SAPbouiCOM.EditText)form.Items.Item("ETCDCLR").Specific).Value = "";
+
+                DisableAllGridColumns((SAPbouiCOM.Grid)form.Items.Item("GRDCDCON").Specific);
+
+                if (form.Mode == SAPbouiCOM.BoFormMode.fm_OK_MODE)
+                    form.Mode = SAPbouiCOM.BoFormMode.fm_UPDATE_MODE;
+
                 Application.SBO_Application.StatusBar.SetText("CAD colours loaded successfully.", SAPbouiCOM.BoMessageTime.bmt_Short, SAPbouiCOM.BoStatusBarMessageType.smt_Success);
             }
-            catch (Exception ex) { Global.GFunc.ShowError($"Load Colour Error: {ex.Message}"); }
-            finally { if (form != null) form.Freeze(false); }
+            catch (Exception ex)
+            {
+                Global.GFunc.ShowError($"Load Colour Error: {ex.Message}");
+            }
+            finally
+            {
+                if (frozen && form != null)
+                    form.Freeze(false);
+            }
         }
+
+        //private void BTNLDCLR_PressedAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
+        //{
+        //    SAPbouiCOM.Form form = null;
+        //    try
+        //    {
+        //        form = Application.SBO_Application.Forms.Item(pVal.FormUID);
+        //        if (!CheckCADGridSaved(form)) return;
+        //        SAPbouiCOM.DataTable dtClr = form.DataSources.DataTables.Item("DT_CLR");
+        //        SAPbouiCOM.Matrix merch = (SAPbouiCOM.Matrix)form.Items.Item("MTXMRCON").Specific;
+        //        SAPbouiCOM.Matrix colours = (SAPbouiCOM.Matrix)form.Items.Item("MTXCDCLR").Specific;
+        //        var codes = new List<Tuple<string, string>>();
+        //        bool hasUnchecked = false, hasMerch = false;
+        //        for (int i = 1; i <= merch.RowCount; i++)
+        //        {
+        //            if (string.IsNullOrWhiteSpace(MatrixText(merch, "CLITMCOD", i))) continue;
+        //            hasMerch = true;
+        //            if (!IsMerchChecked(merch, i)) hasUnchecked = true;
+        //        }
+        //        if (!hasMerch) { Global.GFunc.ShowError("Please enter Merchandise Consumption items first."); return; }
+        //        for (int i = 0; i < dtClr.Rows.Count; i++)
+        //        {
+        //            string code = dtClr.GetValue("Colour Code", i).ToString().Trim();
+        //            string name = dtClr.GetValue("Colour Name", i).ToString().Trim();
+        //            if (!string.IsNullOrWhiteSpace(code) && !IsAllCADColour(code) && !IsNoCADColour(code) && !codes.Any(x => x.Item1.Equals(code, StringComparison.OrdinalIgnoreCase))) codes.Add(Tuple.Create(code, name));
+        //        }
+        //        if (codes.Count == 0) { Global.GFunc.ShowError("Please click FETCH to load the available colours first."); return; }
+        //        SAPbouiCOM.Matrix storedMatrix = (SAPbouiCOM.Matrix)form.Items.Item("MTXCDCON").Specific;
+        //        storedMatrix.FlushToDataSource();
+        //        var previouslySaved = ReadStoredCAD(form);
+        //        var stale = previouslySaved.Where(x => !codes.Any(c => c.Item1.Equals(x["BSCLR"], StringComparison.OrdinalIgnoreCase)) && !IsNoCADColour(x["BSCLR"]) ||
+        //            !Enumerable.Range(1, merch.RowCount).Any(i => MatrixText(merch, "CLITMCOD", i).Equals(x["ItemCode"], StringComparison.OrdinalIgnoreCase) && MatrixText(merch, "CLPOS", i).Equals(x["Position"], StringComparison.OrdinalIgnoreCase) && IsMerchChecked(merch, i) != IsNoCADColour(x["BSCLR"]))).ToList();
+        //        if (stale.Count > 0)
+        //        {
+        //            int answer = Application.SBO_Application.MessageBox($"{stale.Count} previously saved CAD consumption row(s) conflict with the current merchandise colour applicability. Remove those rows from the working document? Values will NOT be transferred. Click SAP Update to commit.", 1, "Remove", "Cancel");
+        //            if (answer != 1) return;
+        //        }
+        //        form.Freeze(true);
+        //        merch.FlushToDataSource();
+        //        colours.FlushToDataSource();
+        //        if (stale.Count > 0)
+        //        {
+        //            previouslySaved.RemoveAll(x => stale.Contains(x));
+        //            WriteStoredCAD(form, previouslySaved);
+        //            FillCADGrid(form, new List<Dictionary<string, string>>(), false);
+        //            RememberCADGrid(form);
+        //            ((SAPbouiCOM.EditText)form.Items.Item("ETCDCLR").Specific).Value = "";
+        //        }
+        //        SAPbouiCOM.DBDataSource db = form.DataSources.DBDataSources.Item("@FIL_DR_CADFABCL");
+        //        db.Clear();
+        //        codes.Add(Tuple.Create("ALLColour", "ALLColour"));
+        //        if (hasUnchecked) codes.Add(Tuple.Create("NoColour", "NoColour"));
+        //        for (int i = 0; i < codes.Count; i++)
+        //        {
+        //            db.InsertRecord(i); db.SetValue("LineId", i, (i + 1).ToString()); db.SetValue("U_COLORCODE", i, codes[i].Item1); db.SetValue("U_COLORNAME", i, codes[i].Item2);
+        //        }
+        //        colours.LoadFromDataSource(); colours.AutoResizeColumns();
+        //        if (form.Mode == SAPbouiCOM.BoFormMode.fm_OK_MODE) form.Mode = SAPbouiCOM.BoFormMode.fm_UPDATE_MODE;
+        //        Application.SBO_Application.StatusBar.SetText("CAD colours loaded successfully.", SAPbouiCOM.BoMessageTime.bmt_Short, SAPbouiCOM.BoStatusBarMessageType.smt_Success);
+        //    }
+        //    catch (Exception ex) { Global.GFunc.ShowError($"Load Colour Error: {ex.Message}"); }
+        //    finally { if (form != null) form.Freeze(false); }
+        //}
 
         //__________________________________________Combobox_______________________________________
         private void CBSERIES_ComboSelectAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)

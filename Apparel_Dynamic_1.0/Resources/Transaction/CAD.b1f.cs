@@ -36,7 +36,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
         public override void OnInitializeComponent()
         {
-            //                             Static text
+            //                               Static text
             this.STSTATUS = ((SAPbouiCOM.StaticText)(this.GetItem("STSTATUS").Specific));
             this.STSTYLCD = ((SAPbouiCOM.StaticText)(this.GetItem("STSTYLCD").Specific));
             this.STSTYLDS = ((SAPbouiCOM.StaticText)(this.GetItem("STSTYLDS").Specific));
@@ -46,7 +46,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             this.STDRFTNO = ((SAPbouiCOM.StaticText)(this.GetItem("STDRFTNO").Specific));
             this.STSLCLR = ((SAPbouiCOM.StaticText)(this.GetItem("STSLCLR").Specific));
             this.STCDCLR = ((SAPbouiCOM.StaticText)(this.GetItem("STCDCLR").Specific));
-            //                             Edittext
+            //                               Edittext
             this.ETSLCLR = ((SAPbouiCOM.EditText)(this.GetItem("ETSLCLR").Specific));
             this.ETSTYLCD = ((SAPbouiCOM.EditText)(this.GetItem("ETSTYLCD").Specific));
             this.ETSTYLCD.ChooseFromListAfter += new SAPbouiCOM._IEditTextEvents_ChooseFromListAfterEventHandler(this.ETSTYLCD_ChooseFromListAfter);
@@ -59,34 +59,35 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             this.ETDRFTNO.ChooseFromListBefore += new SAPbouiCOM._IEditTextEvents_ChooseFromListBeforeEventHandler(this.ETDRFTNO_ChooseFromListBefore);
             this.ETCDCLR = ((SAPbouiCOM.EditText)(this.GetItem("ETCDCLR").Specific));
             this.ETDOCTRY = ((SAPbouiCOM.EditText)(this.GetItem("ETDOCTRY").Specific));
-            //                             Combo box
+            //                               Combo box
             this.CBSERIES = ((SAPbouiCOM.ComboBox)(this.GetItem("CBSERIES").Specific));
             this.CBSERIES.ComboSelectAfter += new SAPbouiCOM._IComboBoxEvents_ComboSelectAfterEventHandler(this.CBSERIES_ComboSelectAfter);
             this.CBSTATUS = ((SAPbouiCOM.ComboBox)(this.GetItem("CBSTATUS").Specific));
             this.CBSTATUS.ComboSelectAfter += new SAPbouiCOM._IComboBoxEvents_ComboSelectAfterEventHandler(this.CBSTATUS_ComboSelectAfter);
-            //                             Folder
-            //       this.FOLMERCON = ((SAPbouiCOM.Folder)(this.GetItem("FOLMERCON").Specific));
-            //       this.FOLCANCON = ((SAPbouiCOM.Folder)(this.GetItem("FOLCANCN").Specific));
+            //                               Folder
+            //         this.FOLMERCON = ((SAPbouiCOM.Folder)(this.GetItem("FOLMERCON").Specific));
+            //         this.FOLCANCON = ((SAPbouiCOM.Folder)(this.GetItem("FOLCANCN").Specific));
             this.FOLMERCON = ((SAPbouiCOM.Folder)(this.GetItem("FOLMERCON").Specific));
             this.FOLMERCON.ClickAfter += new SAPbouiCOM._IFolderEvents_ClickAfterEventHandler(this.CADFolder_ClickAfter);
             this.FOLCANCON = ((SAPbouiCOM.Folder)(this.GetItem("FOLCANCN").Specific));
             this.FOLCANCON.ClickAfter += new SAPbouiCOM._IFolderEvents_ClickAfterEventHandler(this.CADFolder_ClickAfter);
             this.FOLTEMP = ((SAPbouiCOM.Folder)(this.GetItem("FOLTEMP").Specific));
-            //                             Matrix
+            //                               Matrix
             this.MTXMRCON = ((SAPbouiCOM.Matrix)(this.GetItem("MTXMRCON").Specific));
             this.MTXMRCON.LostFocusAfter += new SAPbouiCOM._IMatrixEvents_LostFocusAfterEventHandler(this.MTXMRCON_LostFocusAfter);
             this.MTXMRCON.ChooseFromListAfter += new SAPbouiCOM._IMatrixEvents_ChooseFromListAfterEventHandler(this.MTXMRCON_ChooseFromListAfter);
             this.MTXMRCON.ChooseFromListBefore += new SAPbouiCOM._IMatrixEvents_ChooseFromListBeforeEventHandler(this.MTXMRCON_ChooseFromListBefore);
             this.MTXCDCLR = ((SAPbouiCOM.Matrix)(this.GetItem("MTXCDCLR").Specific));
+            this.MTXCDCLR.ClickAfter += new SAPbouiCOM._IMatrixEvents_ClickAfterEventHandler(this.MTXCDCLR_ClickAfter);
             this.MTXCDCLR.DoubleClickAfter += new SAPbouiCOM._IMatrixEvents_DoubleClickAfterEventHandler(this.MTXCDCLR_DoubleClickAfter);
             this.MTXCDCON = ((SAPbouiCOM.Matrix)(this.GetItem("MTXCDCON").Specific));
-            //                             Grid
+            //                               Grid
             this.GRDCDCON = ((SAPbouiCOM.Grid)(this.GetItem("GRDCDCON").Specific));
             this.GRDCDCON.ValidateAfter += new SAPbouiCOM._IGridEvents_ValidateAfterEventHandler(this.GRDCDCON_ValidateAfter);
-            // this.GRDCDCON.ChooseFromListBefore += new SAPbouiCOM._IGridEvents_ChooseFromListBeforeEventHandler(this.GRDCDCON_ChooseFromListBefore);
-            // this.GRDCDCON.ChooseFromListAfter += new SAPbouiCOM._IGridEvents_ChooseFromListAfterEventHandler(this.GRDCDCON_ChooseFromListAfter);
+            //   this.GRDCDCON.ChooseFromListBefore += new SAPbouiCOM._IGridEvents_ChooseFromListBeforeEventHandler(this.GRDCDCON_ChooseFromListBefore);
+            //   this.GRDCDCON.ChooseFromListAfter += new SAPbouiCOM._IGridEvents_ChooseFromListAfterEventHandler(this.GRDCDCON_ChooseFromListAfter);
             this.GRDSIZE = ((SAPbouiCOM.Grid)(this.GetItem("GRDSIZE").Specific));
-            //                             Button
+            //                               Button
             this.ADDButton = ((SAPbouiCOM.Button)(this.GetItem("1").Specific));
             this.ADDButton.PressedAfter += new SAPbouiCOM._IButtonEvents_PressedAfterEventHandler(this.ADDButton_PressedAfter);
             this.ADDButton.PressedBefore += new SAPbouiCOM._IButtonEvents_PressedBeforeEventHandler(this.ADDButton_PressedBefore);
@@ -113,6 +114,8 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             this.STREMRKS = ((SAPbouiCOM.StaticText)(this.GetItem("STREMRKS").Specific));
             this.ETREMRKS = ((SAPbouiCOM.EditText)(this.GetItem("ETREMRKS").Specific));
             this.CHKALCLR = ((SAPbouiCOM.CheckBox)(this.GetItem("CHKALCLR").Specific));
+            this.CHKALCLR.ClickBefore += new SAPbouiCOM._ICheckBoxEvents_ClickBeforeEventHandler(this.CHKALCLR_ClickBefore);
+            this.CHKALCLR.ClickAfter += new SAPbouiCOM._ICheckBoxEvents_ClickAfterEventHandler(this.CHKALCLR_ClickAfter);
             this.BTNRFRSH = ((SAPbouiCOM.Button)(this.GetItem("BTNRFRSH").Specific));
             this.STMERSTS = ((SAPbouiCOM.StaticText)(this.GetItem("STMERSTS").Specific));
             this.STCADSTS = ((SAPbouiCOM.StaticText)(this.GetItem("STCADSTS").Specific));
@@ -132,7 +135,18 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
         private void OnCustomInitialize()
         {
+            SAPbouiCOM.Form oForm = (SAPbouiCOM.Form)this.UIAPIRawForm;
 
+            if (oForm.Mode == SAPbouiCOM.BoFormMode.fm_ADD_MODE)
+            {
+                ((SAPbouiCOM.CheckBox)oForm.Items.Item("CHKALCLR").Specific).Checked = false;
+            }
+
+            oForm.Items.Item("BTNLDCAD").Enabled = false;
+            oForm.Items.Item("BTNSAVE").Enabled = false;
+            oForm.Items.Item("BTNRFRSH").Enabled = false;
+
+            DisableAllGridColumns((SAPbouiCOM.Grid)oForm.Items.Item("GRDCDCON").Specific);
         }
 
         //__________________________________________Form_Basic______________________________________________
@@ -561,8 +575,15 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 colours.LoadFromDataSource();
                 colours.AutoResizeColumns();
 
-                // Clear the selection and prevent saving an outdated grid view.
-                ((SAPbouiCOM.EditText)form.Items.Item("ETCDCLR").Specific).Value = "";
+                SAPbouiCOM.CheckBox chk = (SAPbouiCOM.CheckBox)form.Items.Item("CHKALCLR").Specific;
+
+                ((SAPbouiCOM.EditText)form.Items.Item("ETCDCLR").Specific).Value = chk.Checked ? "ALLColour" : "";
+
+                DisableAllGridColumns((SAPbouiCOM.Grid)form.Items.Item("GRDCDCON").Specific);
+
+                form.Items.Item("BTNSAVE").Enabled = false;
+                UpdateCADLoadButtonState(form);
+
 
                 DisableAllGridColumns((SAPbouiCOM.Grid)form.Items.Item("GRDCDCON").Specific);
 
@@ -582,68 +603,70 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             }
         }
 
-        //private void BTNLDCLR_PressedAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
-        //{
-        //    SAPbouiCOM.Form form = null;
-        //    try
-        //    {
-        //        form = Application.SBO_Application.Forms.Item(pVal.FormUID);
-        //        if (!CheckCADGridSaved(form)) return;
-        //        SAPbouiCOM.DataTable dtClr = form.DataSources.DataTables.Item("DT_CLR");
-        //        SAPbouiCOM.Matrix merch = (SAPbouiCOM.Matrix)form.Items.Item("MTXMRCON").Specific;
-        //        SAPbouiCOM.Matrix colours = (SAPbouiCOM.Matrix)form.Items.Item("MTXCDCLR").Specific;
-        //        var codes = new List<Tuple<string, string>>();
-        //        bool hasUnchecked = false, hasMerch = false;
-        //        for (int i = 1; i <= merch.RowCount; i++)
-        //        {
-        //            if (string.IsNullOrWhiteSpace(MatrixText(merch, "CLITMCOD", i))) continue;
-        //            hasMerch = true;
-        //            if (!IsMerchChecked(merch, i)) hasUnchecked = true;
-        //        }
-        //        if (!hasMerch) { Global.GFunc.ShowError("Please enter Merchandise Consumption items first."); return; }
-        //        for (int i = 0; i < dtClr.Rows.Count; i++)
-        //        {
-        //            string code = dtClr.GetValue("Colour Code", i).ToString().Trim();
-        //            string name = dtClr.GetValue("Colour Name", i).ToString().Trim();
-        //            if (!string.IsNullOrWhiteSpace(code) && !IsAllCADColour(code) && !IsNoCADColour(code) && !codes.Any(x => x.Item1.Equals(code, StringComparison.OrdinalIgnoreCase))) codes.Add(Tuple.Create(code, name));
-        //        }
-        //        if (codes.Count == 0) { Global.GFunc.ShowError("Please click FETCH to load the available colours first."); return; }
-        //        SAPbouiCOM.Matrix storedMatrix = (SAPbouiCOM.Matrix)form.Items.Item("MTXCDCON").Specific;
-        //        storedMatrix.FlushToDataSource();
-        //        var previouslySaved = ReadStoredCAD(form);
-        //        var stale = previouslySaved.Where(x => !codes.Any(c => c.Item1.Equals(x["BSCLR"], StringComparison.OrdinalIgnoreCase)) && !IsNoCADColour(x["BSCLR"]) ||
-        //            !Enumerable.Range(1, merch.RowCount).Any(i => MatrixText(merch, "CLITMCOD", i).Equals(x["ItemCode"], StringComparison.OrdinalIgnoreCase) && MatrixText(merch, "CLPOS", i).Equals(x["Position"], StringComparison.OrdinalIgnoreCase) && IsMerchChecked(merch, i) != IsNoCADColour(x["BSCLR"]))).ToList();
-        //        if (stale.Count > 0)
-        //        {
-        //            int answer = Application.SBO_Application.MessageBox($"{stale.Count} previously saved CAD consumption row(s) conflict with the current merchandise colour applicability. Remove those rows from the working document? Values will NOT be transferred. Click SAP Update to commit.", 1, "Remove", "Cancel");
-        //            if (answer != 1) return;
-        //        }
-        //        form.Freeze(true);
-        //        merch.FlushToDataSource();
-        //        colours.FlushToDataSource();
-        //        if (stale.Count > 0)
-        //        {
-        //            previouslySaved.RemoveAll(x => stale.Contains(x));
-        //            WriteStoredCAD(form, previouslySaved);
-        //            FillCADGrid(form, new List<Dictionary<string, string>>(), false);
-        //            RememberCADGrid(form);
-        //            ((SAPbouiCOM.EditText)form.Items.Item("ETCDCLR").Specific).Value = "";
-        //        }
-        //        SAPbouiCOM.DBDataSource db = form.DataSources.DBDataSources.Item("@FIL_DR_CADFABCL");
-        //        db.Clear();
-        //        codes.Add(Tuple.Create("ALLColour", "ALLColour"));
-        //        if (hasUnchecked) codes.Add(Tuple.Create("NoColour", "NoColour"));
-        //        for (int i = 0; i < codes.Count; i++)
-        //        {
-        //            db.InsertRecord(i); db.SetValue("LineId", i, (i + 1).ToString()); db.SetValue("U_COLORCODE", i, codes[i].Item1); db.SetValue("U_COLORNAME", i, codes[i].Item2);
-        //        }
-        //        colours.LoadFromDataSource(); colours.AutoResizeColumns();
-        //        if (form.Mode == SAPbouiCOM.BoFormMode.fm_OK_MODE) form.Mode = SAPbouiCOM.BoFormMode.fm_UPDATE_MODE;
-        //        Application.SBO_Application.StatusBar.SetText("CAD colours loaded successfully.", SAPbouiCOM.BoMessageTime.bmt_Short, SAPbouiCOM.BoStatusBarMessageType.smt_Success);
-        //    }
-        //    catch (Exception ex) { Global.GFunc.ShowError($"Load Colour Error: {ex.Message}"); }
-        //    finally { if (form != null) form.Freeze(false); }
-        //}
+        //___________________________________________Check Boxx _________________________________________________________
+        private void CHKALCLR_ClickAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
+        {
+            SAPbouiCOM.Form oForm = null;
+            bool frozen = false;
+
+            try
+            {
+                oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
+                SAPbouiCOM.CheckBox chk = (SAPbouiCOM.CheckBox)oForm.Items.Item("CHKALCLR").Specific;
+                SAPbouiCOM.EditText selectedColour = (SAPbouiCOM.EditText)oForm.Items.Item("ETCDCLR").Specific;
+                SAPbouiCOM.Grid grid = (SAPbouiCOM.Grid)oForm.Items.Item("GRDCDCON").Specific;
+
+                oForm.Freeze(true);
+                frozen = true;
+
+                selectedColour.Value = chk.Checked ? "ALLColour" : "";
+
+                DisableAllGridColumns(grid);
+                oForm.Items.Item("BTNSAVE").Enabled = false;
+
+                UpdateCADLoadButtonState(oForm);
+
+                if (oForm.Mode == SAPbouiCOM.BoFormMode.fm_OK_MODE)
+                    oForm.Mode = SAPbouiCOM.BoFormMode.fm_UPDATE_MODE;
+            }
+            catch (Exception ex)
+            {
+                Global.GFunc.ShowError($"ALLColour Selection Error: {ex.Message}");
+            }
+            finally
+            {
+                if (frozen && oForm != null)
+                    oForm.Freeze(false);
+            }
+        }
+
+        private void CHKALCLR_ClickBefore(object sboObject, SAPbouiCOM.SBOItemEventArg pVal, out bool BubbleEvent)
+        {
+            BubbleEvent = true;
+
+            try
+            {
+                SAPbouiCOM.Form oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
+                SAPbouiCOM.DBDataSource headerDB = oForm.DataSources.DBDataSources.Item("@FIL_DH_CADFABCN");
+
+                if (headerDB.GetValue("U_STATUS", 0).Trim() != "D" ||
+                    oForm.Mode == SAPbouiCOM.BoFormMode.fm_VIEW_MODE ||
+                    oForm.Mode == SAPbouiCOM.BoFormMode.fm_FIND_MODE)
+                {
+                    BubbleEvent = false;
+                    return;
+                }
+
+                if (!CheckCADGridSaved(oForm))
+                    BubbleEvent = false;
+            }
+            catch (Exception ex)
+            {
+                Global.GFunc.ShowError($"ALLColour Validation Error: {ex.Message}");
+                BubbleEvent = false;
+            }
+        }
+
 
         //__________________________________________Combobox_______________________________________
         private void CBSERIES_ComboSelectAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
@@ -879,6 +902,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
         }
 
         //___________________________________________CFL__________________________________________________
+       
         //private void GRDCDCON_ChooseFromListBefore(object sboObject, SAPbouiCOM.SBOItemEventArg pVal, out bool BubbleEvent)
         //{
         //    BubbleEvent = true;
@@ -1555,24 +1579,112 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
         //___________________________________________Matrix_________________________________________________________________________________
 
+        private void MTXCDCLR_ClickAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
+        {
+            try
+            {
+                if (pVal.Row <= 0)
+                    return;
+
+                SAPbouiCOM.Form oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
+                SAPbouiCOM.Matrix colours = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXCDCLR").Specific;
+                SAPbouiCOM.CheckBox chk = (SAPbouiCOM.CheckBox)oForm.Items.Item("CHKALCLR").Specific;
+                SAPbouiCOM.EditText selectedColour = (SAPbouiCOM.EditText)oForm.Items.Item("ETCDCLR").Specific;
+
+                SAPbouiCOM.DBDataSource headerDB = oForm.DataSources.DBDataSources.Item("@FIL_DH_CADFABCN");
+
+                if (headerDB.GetValue("U_STATUS", 0).Trim() != "D" ||
+                    oForm.Mode == SAPbouiCOM.BoFormMode.fm_VIEW_MODE ||
+                    oForm.Mode == SAPbouiCOM.BoFormMode.fm_FIND_MODE)
+                    return;
+
+                if (pVal.Row > colours.RowCount)
+                    return;
+
+                if (!CheckCADGridSaved(oForm))
+                    return;
+
+                string colour = MatrixText(colours, "CLCLRCOD", pVal.Row);
+
+                if (string.IsNullOrWhiteSpace(colour) || IsAllCADColour(colour))
+                    return;
+
+                if (!chk.Checked && string.Equals(selectedColour.Value.Trim(), colour, StringComparison.OrdinalIgnoreCase))
+                    return;
+
+                chk.Checked = false;
+                selectedColour.Value = colour;
+
+                DisableAllGridColumns((SAPbouiCOM.Grid)oForm.Items.Item("GRDCDCON").Specific);
+                oForm.Items.Item("BTNSAVE").Enabled = false;
+
+                UpdateCADLoadButtonState(oForm);
+            }
+            catch (Exception ex)
+            {
+                Global.GFunc.ShowError($"CAD Colour Selection Error: {ex.Message}");
+            }
+        }
+
+
         private void MTXCDCLR_DoubleClickAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
         {
             SAPbouiCOM.Form oForm = null;
+            bool frozen = false;
+
             try
             {
-                if (pVal.Row <= 0) return;
+                if (pVal.Row <= 0)
+                    return;
+
                 oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
-                if (!CheckCADGridSaved(oForm)) return;
+
+                SAPbouiCOM.DBDataSource headerDB = oForm.DataSources.DBDataSources.Item("@FIL_DH_CADFABCN");
+
+                if (headerDB.GetValue("U_STATUS", 0).Trim() != "D" ||
+                    oForm.Mode == SAPbouiCOM.BoFormMode.fm_VIEW_MODE ||
+                    oForm.Mode == SAPbouiCOM.BoFormMode.fm_FIND_MODE)
+                    return;
+
+                if (!CheckCADGridSaved(oForm))
+                    return;
+
                 SAPbouiCOM.Matrix mtx = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXCDCLR").Specific;
+                SAPbouiCOM.CheckBox chk = (SAPbouiCOM.CheckBox)oForm.Items.Item("CHKALCLR").Specific;
+
+                if (pVal.Row > mtx.RowCount)
+                    return;
+
                 string colour = MatrixText(mtx, "CLCLRCOD", pVal.Row);
-                if (string.IsNullOrWhiteSpace(colour)) return;
+
+                if (string.IsNullOrWhiteSpace(colour) || IsAllCADColour(colour))
+                    return;
+
                 oForm.Freeze(true);
-                ((SAPbouiCOM.EditText)oForm.Items.Item("ETCDCLR").Specific).Value = colour;
+                frozen = true;
+
+                oForm.Items.Item("BTNSAVE").Enabled = false;
+                DisableAllGridColumns((SAPbouiCOM.Grid)oForm.Items.Item("GRDCDCON").Specific);
+
                 LoadCADConsumptionByBaseColour(oForm, colour);
+
+                chk.Checked = false;
+                ((SAPbouiCOM.EditText)oForm.Items.Item("ETCDCLR").Specific).Value = colour;
+
+                UpdateCADLoadButtonState(oForm);
                 SetCADConsumptionGridEditableForColour(oForm);
+
+                oForm.Items.Item("BTNSAVE").Enabled = true;
             }
-            catch (Exception ex) { Global.GFunc.ShowError($"MTXCDCLR Double Click Error: {ex.Message}"); }
-            finally { if (oForm != null) oForm.Freeze(false); }
+            catch (Exception ex)
+            {
+                Global.GFunc.ShowError($"MTXCDCLR Double Click Error: {ex.Message}");
+            }
+            finally
+            {
+                if (frozen && oForm != null)
+                    oForm.Freeze(false);
+            }
         }
 
 
@@ -1591,7 +1703,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                     return;
 
                 // Disable data-changing action buttons.
-                string[] buttons ={"BTNFETCH","BTNLDCLR","BTNLDCAD","BTNSAVE"};
+                string[] buttons = { "BTNFETCH", "BTNLDCLR", "BTNLDCAD", "BTNSAVE", "BTNRFRSH" };
 
                 foreach (string buttonUID in buttons)
                 {
@@ -1688,8 +1800,16 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
                 headerDB.SetValue("U_STATUS", 0, "D");
 
-                SAPbouiCOM.ComboBox statusCombo =
-                    (SAPbouiCOM.ComboBox)oForm.Items.Item("CBSTATUS").Specific;
+                headerDB.SetValue("U_CHKALLCLR", 0, "N");
+
+                ((SAPbouiCOM.CheckBox)oForm.Items.Item("CHKALCLR").Specific).Checked = false;
+                ((SAPbouiCOM.EditText)oForm.Items.Item("ETCDCLR").Specific).Value = "";
+
+                oForm.Items.Item("BTNLDCAD").Enabled = false;
+                oForm.Items.Item("BTNSAVE").Enabled = false;
+                oForm.Items.Item("BTNRFRSH").Enabled = false;
+
+                SAPbouiCOM.ComboBox statusCombo =(SAPbouiCOM.ComboBox)oForm.Items.Item("CBSTATUS").Specific;
 
                 statusCombo.Select("D", SAPbouiCOM.BoSearchKey.psk_ByValue);
 
@@ -1698,8 +1818,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 _cadGridBaseline.Remove(oForm.UniqueID);
 
                 // Initially keep CAD grid columns locked.
-                SAPbouiCOM.Grid oGrid =
-                    (SAPbouiCOM.Grid)oForm.Items.Item("GRDCDCON").Specific;
+                SAPbouiCOM.Grid oGrid =(SAPbouiCOM.Grid)oForm.Items.Item("GRDCDCON").Specific;
 
                 for (int i = 0; i < oGrid.Columns.Count; i++)
                 {
@@ -1848,6 +1967,8 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             }
         }
 
+        
+
         private void LoadHeaderColourSizeInfo(string formUID)
         {
             SAPbouiCOM.Form oForm = null;
@@ -1920,6 +2041,8 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                     oForm.Freeze(false);
             }
         }
+
+
         private void SetMatrixValue(SAPbouiCOM.Matrix matrix, string colUID, int row, string value)
         {
             ((SAPbouiCOM.EditText)matrix.Columns.Item(colUID).Cells.Item(row).Specific).Value = value;
@@ -2305,6 +2428,25 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
         // ================= CAD COLOUR / CONSUMPTION HELPERS =================
 
+        private static void UpdateCADLoadButtonState(SAPbouiCOM.Form oForm)
+        {
+            SAPbouiCOM.DBDataSource headerDB = oForm.DataSources.DBDataSources.Item("@FIL_DH_CADFABCN");
+            SAPbouiCOM.CheckBox chk = (SAPbouiCOM.CheckBox)oForm.Items.Item("CHKALCLR").Specific;
+            SAPbouiCOM.Matrix colours = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXCDCLR").Specific;
+
+            string status = headerDB.GetValue("U_STATUS", 0).Trim();
+
+            bool editable = status == "D" &&
+                            (oForm.Mode == SAPbouiCOM.BoFormMode.fm_ADD_MODE ||
+                             oForm.Mode == SAPbouiCOM.BoFormMode.fm_UPDATE_MODE ||
+                             oForm.Mode == SAPbouiCOM.BoFormMode.fm_OK_MODE);
+
+            bool hasColours = ReadCADColours(colours).Any(x => !IsAllCADColour(x) && !IsNoCADColour(x));
+
+            oForm.Items.Item("BTNLDCAD").Enabled = editable && chk.Checked && hasColours;
+        }
+
+
         private static void EnsureMerchandiseRowReference(SAPbouiCOM.DBDataSource db, int rowIndex)
         {
             if (rowIndex < 0 || rowIndex >= db.Size)
@@ -2530,6 +2672,11 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 "ETSTYLCD",
                 "ETDRFTNO"
             );
+
+            UpdateCADLoadButtonState(oForm);
+
+            oForm.Items.Item("BTNSAVE").Enabled = false;
+            oForm.Items.Item("BTNRFRSH").Enabled = false;
         }
         private static string MatrixText(SAPbouiCOM.Matrix matrix, string column, int row)
         {

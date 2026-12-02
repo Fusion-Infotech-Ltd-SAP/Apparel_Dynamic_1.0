@@ -162,9 +162,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 oForm.Freeze(true);
                 frozen = true;
 
-                SAPbouiCOM.DBDataSource headerDB =
-                    oForm.DataSources.DBDataSources.Item("@FIL_DH_CADFABCN");
-
+                SAPbouiCOM.DBDataSource headerDB =oForm.DataSources.DBDataSources.Item("@FIL_DH_CADFABCN");
                 string status = headerDB.GetValue("U_STATUS", 0).Trim();
 
                 // Reset previous document's View Mode before loading details.
@@ -178,16 +176,8 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 LoadCADConsumptionDetails(pVal.FormUID);
 
                 // Preserve existing header restrictions.
-                Global.GFunc.SetItemsEnabled(
-                    oForm,
-                    false,
-                    "ETDOCNUM",
-                    "CBSERIES",
-                    "ETDOCDAT",
-                    "ETMERCNM",
-                    "ETSTYLDS",
-                    "ETSTYLCD",
-                    "ETDRFTNO"
+                Global.GFunc.SetItemsEnabled(oForm, false,
+                    "ETDOCNUM","CBSERIES","ETDOCDAT","ETMERCNM","ETSTYLDS","ETSTYLCD","ETDRFTNO"
                 );
 
                 // Clear previous document's delete context.
@@ -204,12 +194,11 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                     // Draft document.
                     ApplyCADDraftMode(oForm);
 
-                    Global.GFunc.AddLineIfLastRowHasValue(
-                        oForm,
-                        "MTXMRCON",
-                        "@FIL_DR_CADMFAB",
-                        "U_ITEMCODE"
-                    );
+                    // Initialize missing historical references.
+                    if (InitializeHistoricalCADReferences(oForm))
+                        LoadCADConsumptionDetails(pVal.FormUID);
+
+                    Global.GFunc.AddLineIfLastRowHasValue(oForm, "MTXMRCON", "@FIL_DR_CADMFAB", "U_ITEMCODE");
                 }
                 else
                 {
@@ -2268,6 +2257,132 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 return false;
             }
         }
+
+        private static bool InitializeHistoricalCADReferences(SAPbouiCOM.Form oForm)
+        {
+            try
+            {
+                SAPbouiCOM.DBDataSource headerDB = oForm.DataSources.DBDataSources.Item("@FIL_DH_CADFABCN");
+
+                // Never modify confirmed documents.
+                if (headerDB.GetValue("U_STATUS", 0).Trim() != "D")
+                    return true;
+
+                if (oForm.Mode != SAPbouiCOM.BoFormMode.fm_OK_MODE && oForm.Mode != SAPbouiCOM.BoFormMode.fm_UPDATE_MODE)
+                    return true;
+
+                SAPbouiCOM.Matrix merch = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXMRCON").Specific;
+                SAPbouiCOM.Matrix stored = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXCDCON").Specific;
+
+                SAPbouiCOM.DBDataSource merchDB = oForm.DataSources.DBDataSources.Item("@FIL_DR_CADMFAB");
+                SAPbouiCOM.DBDataSource cadDB = oForm.DataSources.DBDataSources.Item("@FIL_DR_CADFABCN");
+
+                merch.FlushToDataSource();
+                stored.FlushToDataSource();
+
+                var merchReferences = new Dictionary<int, string>();
+                var cadReferences = new Dictionary<int, string>();
+                var uniqueReferences = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+                bool hasChanges = false;
+
+                // Prepare Merchandise references without changing datasource.
+                for (int i = 0; i < merchDB.Size; i++)
+                {
+                    string itemCode = merchDB.GetValue("U_ITEMCODE", i).Trim();
+
+                    if (string.IsNullOrWhiteSpace(itemCode))
+                        continue;
+
+                    string rowRef = merchDB.GetValue("U_ROWREF", i).Trim();
+
+                    if (string.IsNullOrWhiteSpace(rowRef))
+                    {
+                        rowRef = Guid.NewGuid().ToString("N");
+                        hasChanges = true;
+                    }
+
+                    if (!uniqueReferences.Add(rowRef))
+                        throw new InvalidOperationException($"Duplicate Merchandise reference at row {i + 1}.");
+
+                    merchReferences.Add(i, rowRef);
+                }
+
+                var uniqueCADKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+                // Prepare CAD reference mappings.
+                for (int i = 0; i < cadDB.Size; i++)
+                {
+                    string itemCode = cadDB.GetValue("U_ITEMCODE", i).Trim();
+
+                    if (string.IsNullOrWhiteSpace(itemCode))
+                        continue;
+
+                    string useType = cadDB.GetValue("U_USETYPE", i).Trim();
+                    string position = cadDB.GetValue("U_POSITION", i).Trim();
+                    string colour = cadDB.GetValue("U_BASECLR", i).Trim();
+                    string merchRef = cadDB.GetValue("U_MERREF", i).Trim();
+
+                    if (string.IsNullOrWhiteSpace(colour))
+                        throw new InvalidOperationException($"Missing colour in CAD row {i + 1}.");
+
+                    if (string.IsNullOrWhiteSpace(merchRef))
+                    {
+                        var matches = merchReferences.Keys.Where(j =>
+                            string.Equals(merchDB.GetValue("U_ITEMCODE", j).Trim(), itemCode, StringComparison.OrdinalIgnoreCase) &&
+                            string.Equals(merchDB.GetValue("U_USETYPE", j).Trim(), useType, StringComparison.OrdinalIgnoreCase) &&
+                            string.Equals(merchDB.GetValue("U_POSITION", j).Trim(), position, StringComparison.OrdinalIgnoreCase) &&
+                            IsMerchChecked(merch, j + 1) != IsNoCADColour(colour)).ToList();
+
+                        if (matches.Count == 0)
+                            throw new InvalidOperationException($"No matching Merchandise row found for CAD row {i + 1}, Item: {itemCode}.");
+
+                        if (matches.Count > 1)
+                            throw new InvalidOperationException($"Multiple Merchandise rows match CAD row {i + 1}, Item: {itemCode}. Manual reconciliation required.");
+
+                        merchRef = merchReferences[matches[0]];
+                        hasChanges = true;
+                    }
+
+                    if (!uniqueReferences.Contains(merchRef))
+                        throw new InvalidOperationException($"Invalid Merchandise reference in CAD row {i + 1}.");
+
+                    string key = merchRef + "|" + (IsAllCADColour(colour) ? "ALLColour" : colour);
+
+                    if (!uniqueCADKeys.Add(key))
+                        throw new InvalidOperationException($"Duplicate CAD reference found for item {itemCode} and colour {colour}.");
+
+                    cadReferences.Add(i, merchRef);
+                }
+
+                // No modification required for initialized documents.
+                if (!hasChanges)
+                    return true;
+
+                // Apply references only after all validations pass.
+                foreach (var entry in merchReferences)
+                    merchDB.SetValue("U_ROWREF", entry.Key, entry.Value);
+
+                foreach (var entry in cadReferences)
+                    cadDB.SetValue("U_MERREF", entry.Key, entry.Value);
+
+                merch.LoadFromDataSource();
+                stored.LoadFromDataSource();
+
+                if (oForm.Mode == SAPbouiCOM.BoFormMode.fm_OK_MODE)
+                    oForm.Mode = SAPbouiCOM.BoFormMode.fm_UPDATE_MODE;
+
+                Application.SBO_Application.StatusBar.SetText("Historical CAD references initialized. Click SAP Update to save.", SAPbouiCOM.BoMessageTime.bmt_Short, SAPbouiCOM.BoStatusBarMessageType.smt_Success);
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Global.GFunc.ShowError($"Historical CAD Reference Error: {ex.Message}");
+                return false;
+            }
+        }
+
 
         private void ApplyCADDraftMode(SAPbouiCOM.Form oForm)
         {

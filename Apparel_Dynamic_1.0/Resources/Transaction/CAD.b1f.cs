@@ -2254,7 +2254,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             "UseType","UseType Desc","Position",
             "ItemCode","Item Desc","UoM","Consumption",
             "Shrinkage","Wastage","Cut WD Inch","Cut WD CM",
-            "Total Consumption","Remarks","BSCLR"
+            "Total Consumption","Remarks","BSCLR","MerchRef"
         };
 
         private static readonly string[] CADMatrixFields =
@@ -2272,7 +2272,8 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
     "CLCTWDCM",
     "CLTTLCON",
     "CLRMRKS",
-    "CLBSCLR"
+    "CLBSCLR",
+    "CLMERREF"
 };
 
         private static readonly string[] CADDbFields =
@@ -2290,7 +2291,9 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
     "U_CBLWDCM",
     "U_TTLCONSM",
     "U_REMARKS",
-    "U_BASECLR"
+    "U_BASECLR",
+    "U_MERREF"
+
 };
         private static List<string> ReadCADColours(SAPbouiCOM.Matrix matrix)
         {
@@ -2305,12 +2308,9 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
         private static SAPbouiCOM.DataTable EnsureCADGridSchema(SAPbouiCOM.Form form)
         {
-            SAPbouiCOM.DataTable dt =
-                form.DataSources.DataTables.Item("DT_CADCN");
+            SAPbouiCOM.DataTable dt =form.DataSources.DataTables.Item("DT_CADCN");
 
-            if (dt.Columns.Count != CADFields.Length ||
-                !Enumerable.Range(0, CADFields.Length)
-                    .All(i => dt.Columns.Item(i).Name == CADFields[i]))
+            if (dt.Columns.Count != CADFields.Length ||!Enumerable.Range(0, CADFields.Length).All(i => dt.Columns.Item(i).Name == CADFields[i]))
             {
                 string query = @"
                                 SELECT
@@ -2327,7 +2327,8 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                                     ""U_CBLWDCM"" AS ""Cut WD CM"",
                                     ""U_TTLCONSM"" AS ""Total Consumption"",
                                     ""U_REMARKS"" AS ""Remarks"",
-                                    ""U_BASECLR"" AS ""BSCLR""
+                                    ""U_BASECLR"" AS ""BSCLR"",
+                                    ""U_MERREF"" AS ""MerchRef""
                                 FROM ""@FIL_DR_CADFABCN""
                                 WHERE 1 = 0";
 
@@ -2341,38 +2342,22 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
         {
             var row = CADFields.ToDictionary(x => x, x => "");
 
-            row["UseType"] =
-                MatrixText(matrix, "CLUSETYP", i);
-
-            row["UseType Desc"] =
-                MatrixText(matrix, "CLUSDESC", i);
-
-            row["Position"] =
-                MatrixText(matrix, "CLPOS", i);
-
-            row["ItemCode"] =
-                MatrixText(matrix, "CLITMCOD", i);
-
-            row["Item Desc"] =
-                MatrixText(matrix, "CLITMNAM", i);
-
-            row["UoM"] =
-                MatrixText(matrix, "CLUOM", i);
-
-            row["Shrinkage"] =
-                MatrixText(matrix, "CLSHRKPR", i);
-
-            row["Cut WD Inch"] =
-                MatrixText(matrix, "CLCTWDIN", i);
-
-            row["Cut WD CM"] =
-                MatrixText(matrix, "CLCTWDCM", i);
-
+            row["UseType"] = MatrixText(matrix, "CLUSETYP", i);
+            row["UseType Desc"] =MatrixText(matrix, "CLUSDESC", i);
+            row["Position"] =MatrixText(matrix, "CLPOS", i);
+            row["ItemCode"] = MatrixText(matrix, "CLITMCOD", i);
+            row["Item Desc"] =MatrixText(matrix, "CLITMNAM", i);
+            row["UoM"] =MatrixText(matrix, "CLUOM", i);
+            row["Shrinkage"] =MatrixText(matrix, "CLSHRKPR", i);
+            row["Cut WD Inch"] = MatrixText(matrix, "CLCTWDIN", i);
+            row["Cut WD CM"] =MatrixText(matrix, "CLCTWDCM", i);
             row["Consumption"] = "0";
             row["Wastage"] = "0";
             row["Total Consumption"] = "0";
-
             row["BSCLR"] = colour;
+
+            // Maintain reference to the original Merchandise row.
+            row["MerchRef"] = MatrixText(matrix, "CLROWREF", i);
 
             return row;
         }

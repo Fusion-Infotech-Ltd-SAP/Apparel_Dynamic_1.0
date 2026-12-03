@@ -13,6 +13,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
     {
         private static readonly Dictionary<string, string> _cadGridBaseline = new Dictionary<string, string>();
         private static readonly Dictionary<string, Tuple<string, int>> _cadDeleteContext = new Dictionary<string, Tuple<string, int>>();
+        private static readonly Dictionary<string, string> _cadLoadedScope = new Dictionary<string, string>();
 
         private bool _isStatusReverting = false;
         private bool? _pendingAllColourState = null;
@@ -450,20 +451,55 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
         private void BTNLDCAD_PressedAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
         {
             SAPbouiCOM.Form oForm = null;
+            bool frozen = false;
+
             try
             {
                 oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
-                string colour = ((SAPbouiCOM.EditText)oForm.Items.Item("ETCDCLR").Specific).Value.Trim();
-                if (string.IsNullOrWhiteSpace(colour) || colour.Equals("ALL Colour", StringComparison.OrdinalIgnoreCase)) { Global.GFunc.ShowError("Please double-click a CAD colour first."); return; }
-                if (!CheckCADGridSaved(oForm)) return;
-                int answer = Application.SBO_Application.MessageBox("Load CAD materials for the selected colour? Saved consumption will be preserved.", 1, "OK", "Cancel");
-                if (answer != 1) return;
+
+                SAPbouiCOM.DBDataSource headerDB = oForm.DataSources.DBDataSources.Item("@FIL_DH_CADFABCN");
+                SAPbouiCOM.CheckBox chk = (SAPbouiCOM.CheckBox)oForm.Items.Item("CHKALCLR").Specific;
+
+                if (headerDB.GetValue("U_STATUS", 0).Trim() != "D" || oForm.Mode == SAPbouiCOM.BoFormMode.fm_VIEW_MODE || oForm.Mode == SAPbouiCOM.BoFormMode.fm_FIND_MODE)
+                    return;
+
+                if (!chk.Checked)
+                {
+                    Global.GFunc.ShowError("Please check Applicable For ALL Colour first.");
+                    return;
+                }
+
+                if (!CheckCADGridSaved(oForm))
+                    return;
+
                 oForm.Freeze(true);
-                LoadCADConsumptionByBaseColour(oForm, colour);
+                frozen = true;
+
+                ResetCADLoadedScope(oForm);
+                DisableAllGridColumns((SAPbouiCOM.Grid)oForm.Items.Item("GRDCDCON").Specific);
+
+                LoadAllColourCAD(oForm);
+
+                ((SAPbouiCOM.EditText)oForm.Items.Item("ETCDCLR").Specific).Value = "ALLColour";
+
+                _cadLoadedScope[oForm.UniqueID] = "ALLColour";
+
                 SetCADConsumptionGridEditableForColour(oForm);
+
+                // Bulk SAVE will be enabled after Phase 08 implementation.
+                oForm.Items.Item("BTNSAVE").Enabled = false;
+
+                Application.SBO_Application.StatusBar.SetText("ALLColour CAD consumption loaded successfully.", SAPbouiCOM.BoMessageTime.bmt_Short, SAPbouiCOM.BoStatusBarMessageType.smt_Success);
             }
-            catch (Exception ex) { Global.GFunc.ShowError($"Load CAD Error: {ex.Message}"); }
-            finally { if (oForm != null) oForm.Freeze(false); }
+            catch (Exception ex)
+            {
+                Global.GFunc.ShowError($"Load CAD Error: {ex.Message}");
+            }
+            finally
+            {
+                if (frozen && oForm != null)
+                    oForm.Freeze(false);
+            }
         }
 
         private void ADDButton_PressedAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
@@ -632,7 +668,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
                 DisableAllGridColumns((SAPbouiCOM.Grid)form.Items.Item("GRDCDCON").Specific);
 
-                form.Items.Item("BTNSAVE").Enabled = false;
+                ResetCADLoadedScope(form);
                 UpdateCADLoadButtonState(form);
 
 
@@ -1711,7 +1747,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 selectedColour.Value = colour;
 
                 DisableAllGridColumns((SAPbouiCOM.Grid)oForm.Items.Item("GRDCDCON").Specific);
-                oForm.Items.Item("BTNSAVE").Enabled = false;
+                ResetCADLoadedScope(oForm);
 
                 UpdateCADLoadButtonState(oForm);
             }
@@ -1758,10 +1794,18 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 oForm.Freeze(true);
                 frozen = true;
 
-                oForm.Items.Item("BTNSAVE").Enabled = false;
+                ResetCADLoadedScope(oForm);
                 DisableAllGridColumns((SAPbouiCOM.Grid)oForm.Items.Item("GRDCDCON").Specific);
 
                 LoadCADConsumptionByBaseColour(oForm, colour);
+
+                if (ReadCADGrid(oForm).Count == 0)
+                {
+                    Global.GFunc.ShowError("No applicable Merchandise items found for the selected colour.");
+                    return;
+                }
+
+                _cadLoadedScope[oForm.UniqueID] = colour;
 
                 chk.Checked = false;
                 ((SAPbouiCOM.EditText)oForm.Items.Item("ETCDCLR").Specific).Value = colour;
@@ -1784,6 +1828,13 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
 
         //__________________________________________User Define____________________________________________
+
+        private static void ResetCADLoadedScope(SAPbouiCOM.Form oForm)
+        {
+            _cadLoadedScope.Remove(oForm.UniqueID);
+            oForm.Items.Item("BTNSAVE").Enabled = false;
+        }
+
 
         private void ApplyCADViewMode(SAPbouiCOM.Form oForm)
         {
@@ -1908,17 +1959,26 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
                 statusCombo.Select("D", SAPbouiCOM.BoSearchKey.psk_ByValue);
 
-                // Clear previous document's tracking information.
-                _cadDeleteContext.Remove(oForm.UniqueID);
-                _cadGridBaseline.Remove(oForm.UniqueID);
+                //// Clear previous document's tracking information.
+                //_cadDeleteContext.Remove(oForm.UniqueID);
+                //_cadGridBaseline.Remove(oForm.UniqueID);
 
-                // Initially keep CAD grid columns locked.
-                SAPbouiCOM.Grid oGrid =(SAPbouiCOM.Grid)oForm.Items.Item("GRDCDCON").Specific;
+                //// Initially keep CAD grid columns locked.
+                //SAPbouiCOM.Grid oGrid =(SAPbouiCOM.Grid)oForm.Items.Item("GRDCDCON").Specific;
 
-                for (int i = 0; i < oGrid.Columns.Count; i++)
-                {
-                    oGrid.Columns.Item(i).Editable = false;
-                }
+                //for (int i = 0; i < oGrid.Columns.Count; i++)
+                //{
+                //    oGrid.Columns.Item(i).Editable = false;
+                //}
+                // Clear previous document's working data and tracking information.
+                ClearCADWorkingGrid(oForm);
+
+                oForm.DataSources.DataTables.Item("DT_CLR").Rows.Clear();
+                oForm.DataSources.DataTables.Item("DT_SIZE").Rows.Clear();
+
+                ((SAPbouiCOM.EditText)oForm.Items.Item("ETSLCLR").Specific).Value = "";
+
+
             }
             catch (Exception ex)
             {
@@ -2049,7 +2109,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
                 SAPbouiCOM.CheckBox chk = (SAPbouiCOM.CheckBox)oForm.Items.Item("CHKALCLR").Specific;
                 ((SAPbouiCOM.EditText)oForm.Items.Item("ETCDCLR").Specific).Value = chk.Checked ? "ALLColour" : "";
-                oForm.Items.Item("BTNSAVE").Enabled = false;
+                ResetCADLoadedScope(oForm);
 
                 RememberCADGrid(oForm);
                 DisableAllGridColumns((SAPbouiCOM.Grid)oForm.Items.Item("GRDCDCON").Specific);
@@ -2385,6 +2445,76 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             RememberCADGrid(oForm);
         }
 
+
+        private void LoadAllColourCAD(SAPbouiCOM.Form oForm)
+        {
+            SAPbouiCOM.Matrix merch = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXMRCON").Specific;
+            SAPbouiCOM.Matrix colours = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXCDCLR").Specific;
+            SAPbouiCOM.Matrix stored = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXCDCON").Specific;
+
+            merch.FlushToDataSource();
+            stored.FlushToDataSource();
+
+            var groups = ReadCADColours(colours);
+            var physicalColours = groups.Where(x => !IsAllCADColour(x) && !IsNoCADColour(x)).ToList();
+
+            if (physicalColours.Count == 0)
+                throw new InvalidOperationException("Please load available CAD colours first.");
+
+            var existing = ReadStoredCAD(oForm);
+
+            if (existing.Any(x => string.IsNullOrWhiteSpace(x["MerchRef"])))
+                throw new InvalidOperationException("Historical CAD references must be initialized before loading CAD.");
+
+            var references = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var result = new List<Dictionary<string, string>>();
+
+            for (int row = 1; row <= merch.RowCount; row++)
+            {
+                string itemCode = MatrixText(merch, "CLITMCOD", row);
+
+                if (string.IsNullOrWhiteSpace(itemCode))
+                    continue;
+
+                string merchRef = MatrixText(merch, "CLROWREF", row);
+
+                if (string.IsNullOrWhiteSpace(merchRef))
+                    throw new InvalidOperationException($"Merchandise reference is missing at row {row}.");
+
+                if (!references.Add(merchRef))
+                    throw new InvalidOperationException($"Duplicate Merchandise reference found at row {row}.");
+
+                string colour = IsMerchChecked(merch, row) ? "ALLColour" : "NoColour";
+
+                if (IsNoCADColour(colour) && !groups.Any(IsNoCADColour))
+                    throw new InvalidOperationException("NoColour is missing. Please click Load Colour first.");
+
+                var matches = existing.Where(x => string.Equals(x["MerchRef"], merchRef, StringComparison.OrdinalIgnoreCase) && (IsAllCADColour(colour) ? IsAllCADColour(x["BSCLR"]) : IsNoCADColour(x["BSCLR"]))).ToList();
+
+                if (matches.Count > 1)
+                    throw new InvalidOperationException($"Duplicate CAD references found for item {itemCode} and colour {colour}.");
+
+                var saved = matches.FirstOrDefault();
+
+                if (saved != null)
+                {
+                    var record = new Dictionary<string, string>(saved);
+                    record["BSCLR"] = colour;
+                    result.Add(record);
+                }
+                else
+                {
+                    result.Add(NewCADFromMerch(merch, row, colour));
+                }
+            }
+
+            if (result.Count == 0)
+                throw new InvalidOperationException("No valid Merchandise Consumption items found.");
+
+            FillCADGrid(oForm, result, false);
+            RememberCADGrid(oForm);
+        }
+
         private void PreventEmptyLastRow(SAPbouiCOM.Form oForm, string dbDatasourceUID, SAPbouiCOM.Matrix matrix, string columnName)
         {
             SAPbouiCOM.DBDataSource oDB = oForm.DataSources.DBDataSources.Item(dbDatasourceUID);
@@ -2574,7 +2704,8 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
             RememberCADGrid(oForm);
 
-            oForm.Items.Item("BTNSAVE").Enabled = false;
+            // oForm.Items.Item("BTNSAVE").Enabled = false;
+            ResetCADLoadedScope(oForm);
             _cadDeleteContext.Remove(oForm.UniqueID);
             oForm.EnableMenu("1293", false);
         }

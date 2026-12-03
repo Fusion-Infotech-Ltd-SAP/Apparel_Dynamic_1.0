@@ -1540,8 +1540,9 @@ namespace Apparel_Dynamic_1._0
                                         Global.GFunc.ReEnableChooseFromList(oForm, "ETDRFTNO", "CFL_DO", "DocNum");
                                         Global.GFunc.ReEnableChooseFromList(oForm, "ETMERHN", "CFL_MER", "empID");
 
+                                        //CAD.ApplyCADAddMode(oForm);
+                                        //CAD.SetCADConsumptionGridEditableForColour(oForm);
                                         CAD.ApplyCADAddMode(oForm);
-                                        CAD.SetCADConsumptionGridEditableForColour(oForm);
                                     }
 
                                 }

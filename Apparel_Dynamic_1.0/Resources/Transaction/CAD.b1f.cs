@@ -15,6 +15,11 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
         private static readonly Dictionary<string, Tuple<string, int>> _cadDeleteContext = new Dictionary<string, Tuple<string, int>>();
         private static readonly Dictionary<string, string> _cadLoadedScope = new Dictionary<string, string>();
 
+        private static readonly Dictionary<string, string> _savedMerchSignature = new Dictionary<string, string>();
+        private static readonly Dictionary<string, string> _savedCADSignature = new Dictionary<string, string>();
+        private static readonly Dictionary<string, int> _savedMerchRevision = new Dictionary<string, int>();
+        private static readonly HashSet<string> _migrationBlocked = new HashSet<string>();
+        private static readonly HashSet<string> _statusUpdating = new HashSet<string>();
         private bool _isStatusReverting = false;
         private bool? _pendingAllColourState = null;
         private bool _isAllColourChanging = false;
@@ -77,6 +82,8 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             this.FOLTEMP = ((SAPbouiCOM.Folder)(this.GetItem("FOLTEMP").Specific));
             //                               Matrix
             this.MTXMRCON = ((SAPbouiCOM.Matrix)(this.GetItem("MTXMRCON").Specific));
+            this.MTXMRCON.ValidateAfter += new SAPbouiCOM._IMatrixEvents_ValidateAfterEventHandler(this.MTXMRCON_ValidateAfter);
+            this.MTXMRCON.ClickAfter += new SAPbouiCOM._IMatrixEvents_ClickAfterEventHandler(this.MTXMRCON_ClickAfter);
             this.MTXMRCON.LostFocusAfter += new SAPbouiCOM._IMatrixEvents_LostFocusAfterEventHandler(this.MTXMRCON_LostFocusAfter);
             this.MTXMRCON.ChooseFromListAfter += new SAPbouiCOM._IMatrixEvents_ChooseFromListAfterEventHandler(this.MTXMRCON_ChooseFromListAfter);
             this.MTXMRCON.ChooseFromListBefore += new SAPbouiCOM._IMatrixEvents_ChooseFromListBeforeEventHandler(this.MTXMRCON_ChooseFromListBefore);
@@ -120,6 +127,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             this.CHKALCLR.ClickBefore += new SAPbouiCOM._ICheckBoxEvents_ClickBeforeEventHandler(this.CHKALCLR_ClickBefore);
             this.CHKALCLR.ClickAfter += new SAPbouiCOM._ICheckBoxEvents_ClickAfterEventHandler(this.CHKALCLR_ClickAfter);
             this.BTNRFRSH = ((SAPbouiCOM.Button)(this.GetItem("BTNRFRSH").Specific));
+            this.BTNRFRSH.PressedAfter += new SAPbouiCOM._IButtonEvents_PressedAfterEventHandler(this.BTNRFRSH_PressedAfter);
             this.STMERSTS = ((SAPbouiCOM.StaticText)(this.GetItem("STMERSTS").Specific));
             this.STCADSTS = ((SAPbouiCOM.StaticText)(this.GetItem("STCADSTS").Specific));
             this.OnCustomInitialize();
@@ -152,6 +160,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             oForm.Items.Item("BTNRFRSH").Enabled = false;
 
             DisableAllGridColumns((SAPbouiCOM.Grid)oForm.Items.Item("GRDCDCON").Specific);
+            if (oForm.Mode == SAPbouiCOM.BoFormMode.fm_ADD_MODE) ApplyCADAddMode(oForm);
         }
 
         //__________________________________________Form_Basic______________________________________________
@@ -201,7 +210,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 if (oForm != null && _pendingConfirmationForms.Remove(formUID))
                     RestoreCADStatusToDraft(oForm);
 
-                Global.GFunc.ShowError($"CAD Document Validation Error: {ex.Message}");
+                Application.SBO_Application.MessageBox($"CAD Document Validation Error: {ex.Message}");
             }
         }
 
@@ -220,7 +229,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 oForm.Freeze(true);
                 frozen = true;
 
-                SAPbouiCOM.DBDataSource headerDB =oForm.DataSources.DBDataSources.Item("@FIL_DH_CADFABCN");
+                SAPbouiCOM.DBDataSource headerDB = oForm.DataSources.DBDataSources.Item("@FIL_DH_CADFABCN");
                 string status = headerDB.GetValue("U_STATUS", 0).Trim();
 
                 // Reset previous document's View Mode before loading details.
@@ -229,6 +238,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                     oForm.Mode = SAPbouiCOM.BoFormMode.fm_OK_MODE;
                 }
 
+                _migrationBlocked.Remove(oForm.UniqueID);
                 // Load existing document details.
                 LoadHeaderColourSizeInfo(pVal.FormUID);
                 LoadCADConsumptionDetails(pVal.FormUID);
@@ -253,6 +263,8 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                     // Initialize missing historical references.
                     if (InitializeHistoricalCADReferences(oForm))
                         LoadCADConsumptionDetails(pVal.FormUID);
+                    else
+                        _migrationBlocked.Add(oForm.UniqueID);
 
                     Global.GFunc.AddLineIfLastRowHasValue(oForm, "MTXMRCON", "@FIL_DR_CADMFAB", "U_ITEMCODE");
                 }
@@ -263,6 +275,8 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
                     Global.GFunc.ShowError("Invalid CAD document status.");
                 }
+                CaptureCADBaseline(oForm);
+                UpdateCADSyncStatus(oForm);
             }
             catch (Exception ex)
             {
@@ -281,7 +295,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             try
             {
                 SAPbouiCOM.Form oForm = Application.SBO_Application.Forms.Item(eventInfo.FormUID);
-                if (eventInfo.ItemUID == "MTXMRCON" || eventInfo.ItemUID == "GRDCDCON")
+                if (IsEditableCAD(oForm) && eventInfo.ItemUID == "MTXMRCON" && eventInfo.Row > 0)
                 {
                     _cadDeleteContext[oForm.UniqueID] = Tuple.Create(eventInfo.ItemUID, eventInfo.Row);
                     oForm.EnableMenu("1293", true);
@@ -329,12 +343,16 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 if (status == "C")
                 {
                     ApplyCADViewMode(oForm);
+                    CaptureCADBaseline(oForm);
+                    UpdateCADSyncStatus(oForm);
                 }
                 else if (status == "D")
                 {
                     UpdateCADLoadButtonState(oForm);
                     oForm.Items.Item("BTNSAVE").Enabled = false;
-                    oForm.Items.Item("BTNRFRSH").Enabled = false;
+                    CaptureCADBaseline(oForm);
+                    AddLineIfLastRowHasValue(oForm, "MTXMRCON", "@FIL_DR_CADMFAB", "U_ITEMCODE");
+                    UpdateCADSyncStatus(oForm);
                 }
             }
             catch (Exception ex)
@@ -387,6 +405,8 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
                 if (headerDB.GetValue("U_STATUS", 0).Trim() != "D" || oForm.Mode == SAPbouiCOM.BoFormMode.fm_VIEW_MODE || oForm.Mode == SAPbouiCOM.BoFormMode.fm_FIND_MODE)
                     return;
+
+                if (_migrationBlocked.Contains(oForm.UniqueID) || HasStaleCAD(oForm)) throw new InvalidOperationException("CAD requires Refresh before loading or saving consumption.");
 
                 if (!_cadLoadedScope.TryGetValue(oForm.UniqueID, out string activeScope))
                     throw new InvalidOperationException("Please load CAD consumption before saving.");
@@ -461,6 +481,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
                 SetCADConsumptionGridEditableForColour(oForm);
                 oForm.Items.Item("BTNSAVE").Enabled = true;
+                UpdateCADSyncStatus(oForm);
 
                 Application.SBO_Application.StatusBar.SetText($"CAD consumption saved successfully. Total stored records: {finalRecords.Count}. Click SAP Add/Update to persist changes.", SAPbouiCOM.BoMessageTime.bmt_Short, SAPbouiCOM.BoStatusBarMessageType.smt_Success);
             }
@@ -489,6 +510,8 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
                 if (headerDB.GetValue("U_STATUS", 0).Trim() != "D" || oForm.Mode == SAPbouiCOM.BoFormMode.fm_VIEW_MODE || oForm.Mode == SAPbouiCOM.BoFormMode.fm_FIND_MODE)
                     return;
+
+                if (_migrationBlocked.Contains(oForm.UniqueID) || HasStaleCAD(oForm)) throw new InvalidOperationException("CAD requires Refresh before loading or saving consumption.");
 
                 if (!chk.Checked)
                 {
@@ -532,8 +555,10 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             SAPbouiCOM.Form oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
             //Series Initialization
             SAPbouiCOM.DBDataSource oDBH = (SAPbouiCOM.DBDataSource)oForm.DataSources.DBDataSources.Item("@FIL_DH_CADFABCN");   //DEFINE  DATASOURCES.
-            if (oForm.Mode == SAPbouiCOM.BoFormMode.fm_ADD_MODE)
+            if (pVal.ActionSuccess && oForm.Mode == SAPbouiCOM.BoFormMode.fm_ADD_MODE)
             {
+                ApplyCADAddMode(oForm);
+                AddLineIfLastRowHasValue(oForm, "MTXMRCON", "@FIL_DR_CADMFAB", "U_ITEMCODE");
                 SAPbouiCOM.ComboBox ocmb = (SAPbouiCOM.ComboBox)oForm.Items.Item("CBSERIES").Specific;
                 Global.GFunc.LoadComboBoxSeries(ocmb, "FIL_D_CADFABCN");  //Object Type
                 string ocmbvalue = ocmb.Selected.Value;
@@ -564,12 +589,13 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
         private void BTNFETCH_PressedAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
         {
             SAPbouiCOM.Form oForm = null;
+            bool frozen = false;
             try
             {
                 oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
                 string docEntry = ((SAPbouiCOM.EditText)oForm.Items.Item("ETDONTRY").Specific).Value.Trim();
                 if (string.IsNullOrWhiteSpace(docEntry)) { Global.GFunc.ShowError("Please select Draft Order first."); return; }
-                oForm.Freeze(true);
+                oForm.Freeze(true); frozen = true;
                 string query = $@"SELECT DISTINCT T0.""U_FGCOLOUR"" AS ""Colour Code"", T0.""U_FGCOLRNM"" AS ""Colour Name"", T0.""U_FGSIZE"" AS ""Size Code"", T1.""Name"" AS ""Size Name"" FROM ""QUT1"" T0 LEFT JOIN ""@FIL_MH_SIZEMSTR"" T1 ON T0.""U_FGSIZE"" = T1.""Code"" WHERE T0.""DocEntry"" = '{docEntry.Replace("'", "''")}' AND IFNULL(T0.""U_FGCOLOUR"", '') <> '' AND IFNULL(T0.""U_FGSIZE"", '') <> '' ORDER BY T0.""U_FGCOLOUR"", T0.""U_FGSIZE""";
                 SAPbobsCOM.Recordset rs = (SAPbobsCOM.Recordset)Global.oComp.GetBusinessObject(SAPbobsCOM.BoObjectTypes.BoRecordset);
                 rs.DoQuery(query);
@@ -594,7 +620,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 Application.SBO_Application.StatusBar.SetText("Colour and Size fetched. Click Load Colour to populate CAD colours.", SAPbouiCOM.BoMessageTime.bmt_Short, SAPbouiCOM.BoStatusBarMessageType.smt_Success);
             }
             catch (Exception ex) { Global.GFunc.ShowError($"Fetch failed: {ex.Message}"); }
-            finally { if (oForm != null) oForm.Freeze(false); }
+            finally { if (frozen && oForm != null) oForm.Freeze(false); }
         }
 
         private void BTNLDCLR_PressedAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
@@ -697,11 +723,12 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 UpdateCADLoadButtonState(form);
 
 
-               // DisableAllGridColumns((SAPbouiCOM.Grid)form.Items.Item("GRDCDCON").Specific);
+                // DisableAllGridColumns((SAPbouiCOM.Grid)form.Items.Item("GRDCDCON").Specific);
 
                 if (form.Mode == SAPbouiCOM.BoFormMode.fm_OK_MODE)
                     form.Mode = SAPbouiCOM.BoFormMode.fm_UPDATE_MODE;
 
+                UpdateCADSyncStatus(form);
                 Application.SBO_Application.StatusBar.SetText("CAD colours loaded successfully.", SAPbouiCOM.BoMessageTime.bmt_Short, SAPbouiCOM.BoStatusBarMessageType.smt_Success);
             }
             catch (Exception ex)
@@ -751,7 +778,8 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
                 selectedColour.Value = requestedState ? "ALLColour" : "";
 
-                UpdateCADLoadButtonState(oForm);
+                if (!requestedState) LoadCADConsumptionDetails(oForm.UniqueID);
+                UpdateCADSyncStatus(oForm);
             }
             catch (Exception ex)
             {
@@ -860,7 +888,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
         }
 
 
-        private void CBSTATUS_ComboSelectAfter(object sboObject,SAPbouiCOM.SBOItemEventArg pVal)
+        private void CBSTATUS_ComboSelectAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
         {
             SAPbouiCOM.Form oForm = null;
 
@@ -953,7 +981,10 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             catch (Exception ex)
             {
                 if (oForm != null)
+                {
                     _pendingConfirmationForms.Remove(oForm.UniqueID);
+                    RestoreCADStatusToDraft(oForm);
+                }
 
                 Global.GFunc.ShowError(
                     $"CAD Confirmation Error: {ex.Message}");
@@ -1046,6 +1077,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                         txtInch.Value = "";
                     }
                 }
+                UpdateCADSyncStatus(oForm);
             }
             catch (Exception ex)
             {
@@ -1058,7 +1090,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
         }
 
         //___________________________________________CFL__________________________________________________
-       
+
         //private void GRDCDCON_ChooseFromListBefore(object sboObject, SAPbouiCOM.SBOItemEventArg pVal, out bool BubbleEvent)
         //{
         //    BubbleEvent = true;
@@ -1434,8 +1466,9 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
                     oMatrix.LoadFromDataSource();
 
-                    AddLineIfLastRowHasValue(oForm,"MTXMRCON","@FIL_DR_CADMFAB","U_ITEMCODE");
+                    AddLineIfLastRowHasValue(oForm, "MTXMRCON", "@FIL_DR_CADMFAB", "U_ITEMCODE");
                 }
+                UpdateCADSyncStatus(oForm);
             }
             catch (Exception ex)
             {
@@ -1566,20 +1599,21 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
         private void GRDCDCON_ValidateAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
         {
             SAPbouiCOM.Form oForm = null;
+            bool frozen = false;
 
             try
             {
                 if (pVal.Row < 0)
                     return;
 
-                if (pVal.ColUID != "Consumption" && pVal.ColUID != "Shrinkage" && pVal.ColUID != "Wastage")
-                    return;
+                if (pVal.ColUID == "Remarks") { UpdateCADSyncStatus(Application.SBO_Application.Forms.Item(pVal.FormUID)); return; }
+                if (pVal.ColUID != "Consumption" && pVal.ColUID != "Shrinkage" && pVal.ColUID != "Wastage") return;
 
                 oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
 
                 SAPbouiCOM.Grid oGrid = (SAPbouiCOM.Grid)oForm.Items.Item("GRDCDCON").Specific;
 
-                SAPbouiCOM.DataTable dtCAD =oForm.DataSources.DataTables.Item("DT_CADCN");
+                SAPbouiCOM.DataTable dtCAD = oForm.DataSources.DataTables.Item("DT_CADCN");
 
                 if (oGrid.Rows.Count == 0)
                     return;
@@ -1592,7 +1626,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 if (dtRow < 0 || dtRow >= dtCAD.Rows.Count)
                     return;
 
-                oForm.Freeze(true);
+                oForm.Freeze(true); frozen = true;
 
                 double consumption = 0;
                 double shrinkage = 0;
@@ -1636,6 +1670,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 double totalConsumption = consumption + (consumption * wastage / 100);
 
                 dtCAD.SetValue("Total Consumption", dtRow, totalConsumption.ToString("0.######"));
+                UpdateCADSyncStatus(oForm);
             }
             catch (Exception ex)
             {
@@ -1647,7 +1682,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             }
             finally
             {
-                if (oForm != null)
+                if (frozen && oForm != null)
                 {
                     try
                     {
@@ -1768,6 +1803,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 if (!chk.Checked && string.Equals(selectedColour.Value.Trim(), colour, StringComparison.OrdinalIgnoreCase))
                     return;
 
+                headerDB.SetValue("U_CHKALLCLR", 0, "N");
                 chk.Checked = false;
                 selectedColour.Value = colour;
 
@@ -1797,10 +1833,22 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
                 SAPbouiCOM.DBDataSource headerDB = oForm.DataSources.DBDataSources.Item("@FIL_DH_CADFABCN");
 
-                if (headerDB.GetValue("U_STATUS", 0).Trim() != "D" ||
-                    oForm.Mode == SAPbouiCOM.BoFormMode.fm_VIEW_MODE ||
-                    oForm.Mode == SAPbouiCOM.BoFormMode.fm_FIND_MODE)
+                if (headerDB.GetValue("U_STATUS", 0).Trim() == "C")
+                {
+                    var colourMatrix = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXCDCLR").Specific;
+                    if (pVal.Row > colourMatrix.RowCount) return;
+                    string viewColour = MatrixText(colourMatrix, "CLCLRCOD", pVal.Row);
+                    if (string.IsNullOrWhiteSpace(viewColour)) return;
+                    FillCADGrid(oForm, StoredSnapshot(oForm).Where(x => string.Equals(x["BSCLR"], viewColour, StringComparison.OrdinalIgnoreCase)).ToList(), false);
+                    DisableAllGridColumns((SAPbouiCOM.Grid)oForm.Items.Item("GRDCDCON").Specific);
+                    ResetCADLoadedScope(oForm);
+                    RememberCADGrid(oForm);
+                    ((SAPbouiCOM.EditText)oForm.Items.Item("ETCDCLR").Specific).Value = viewColour;
                     return;
+                }
+                if (!IsEditableCAD(oForm)) return;
+                if (_migrationBlocked.Contains(oForm.UniqueID) || HasStaleCAD(oForm))
+                    throw new InvalidOperationException("CAD requires Refresh before loading or saving consumption.");
 
                 if (!CheckCADGridSaved(oForm))
                     return;
@@ -1832,6 +1880,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
                 _cadLoadedScope[oForm.UniqueID] = colour;
 
+                headerDB.SetValue("U_CHKALLCLR", 0, "N");
                 chk.Checked = false;
                 ((SAPbouiCOM.EditText)oForm.Items.Item("ETCDCLR").Specific).Value = colour;
 
@@ -1970,6 +2019,12 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                     oForm.DataSources.DBDataSources.Item("@FIL_DH_CADFABCN");
 
                 headerDB.SetValue("U_STATUS", 0, "D");
+                headerDB.SetValue("U_MERREV", 0, "0");
+                headerDB.SetValue("U_CADREV", 0, "0");
+                _migrationBlocked.Remove(oForm.UniqueID);
+                _savedMerchSignature[oForm.UniqueID] = "";
+                _savedCADSignature[oForm.UniqueID] = "";
+                _savedMerchRevision[oForm.UniqueID] = 0;
 
                 headerDB.SetValue("U_CHKALLCLR", 0, "N");
 
@@ -1980,7 +2035,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 oForm.Items.Item("BTNSAVE").Enabled = false;
                 oForm.Items.Item("BTNRFRSH").Enabled = false;
 
-                SAPbouiCOM.ComboBox statusCombo =(SAPbouiCOM.ComboBox)oForm.Items.Item("CBSTATUS").Specific;
+                SAPbouiCOM.ComboBox statusCombo = (SAPbouiCOM.ComboBox)oForm.Items.Item("CBSTATUS").Specific;
 
                 statusCombo.Select("D", SAPbouiCOM.BoSearchKey.psk_ByValue);
 
@@ -2002,6 +2057,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 oForm.DataSources.DataTables.Item("DT_SIZE").Rows.Clear();
 
                 ((SAPbouiCOM.EditText)oForm.Items.Item("ETSLCLR").Specific).Value = "";
+                UpdateCADSyncStatus(oForm);
 
 
             }
@@ -2108,6 +2164,11 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                     return false;
                 }
 
+                if (!IsCADComplete(oForm))
+                {
+                    Global.GFunc.ShowError("CAD consumption is incomplete or outdated. Refresh and review all colours before confirmation.");
+                    return false;
+                }
                 return true;
             }
             catch (Exception ex)
@@ -2130,6 +2191,9 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 SAPbouiCOM.Matrix mtx = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXCDCON").Specific;
                 mtx.FlushToDataSource();
                 var records = ReadStoredCAD(oForm);
+                // Historical overview is read-only. Never invent a common value from physical colours.
+                if (((SAPbouiCOM.CheckBox)oForm.Items.Item("CHKALCLR").Specific).Checked)
+                    records = records.Where(x => IsAllCADColour(x["BSCLR"]) || IsNoCADColour(x["BSCLR"])).ToList();
                 FillCADGrid(oForm, records, false);
 
                 SAPbouiCOM.CheckBox chk = (SAPbouiCOM.CheckBox)oForm.Items.Item("CHKALCLR").Specific;
@@ -2151,7 +2215,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             }
         }
 
-        
+
 
         private void LoadHeaderColourSizeInfo(string formUID)
         {
@@ -2295,7 +2359,10 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
                 if (!CheckCADGridSaved(oForm)) return BubbleEvent = false;
                 if (!ValidateMerchandiseItems(oForm)) return BubbleEvent = false;
-                if (!ValidateCADColourConsistency(oForm)) return BubbleEvent = false;
+                if (_migrationBlocked.Contains(oForm.UniqueID)) throw new InvalidOperationException("Historical references require manual reconciliation before saving.");
+                string status = oForm.DataSources.DBDataSources.Item("@FIL_DH_CADFABCN").GetValue("U_STATUS", 0).Trim();
+                if (status != "D" && status != "C") return BubbleEvent = false;
+                if (status == "C" && (oForm.Mode == SAPbouiCOM.BoFormMode.fm_ADD_MODE || !ValidateCADConfirmation(oForm) || !ValidateCADColourConsistency(oForm))) return BubbleEvent = false;
 
                 // Validate permanent Merchandise row references.
                 if (!ValidateMerchandiseRowReferences(oForm))
@@ -2304,6 +2371,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 PreventEmptyLastRow(oForm, "@FIL_DR_CADMFAB", MTXMRCON, "U_ITEMCODE");
                 PreventEmptyLastRow(oForm, "@FIL_DR_CADFABCL", MTXCDCLR, "U_COLORCODE");
                 PreventEmptyLastRow(oForm, "@FIL_DR_CADFABCN", MTXCDCON, "U_ITEMCODE");
+                PrepareCADRevisions(oForm);
                 BubbleEvent = true;
             }
 
@@ -2333,9 +2401,9 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
         {
             try
             {
-                SAPbouiCOM.Grid oGrid =(SAPbouiCOM.Grid)oForm.Items.Item("GRDCDCON").Specific;
-                SAPbouiCOM.DBDataSource headerDB =oForm.DataSources.DBDataSources.Item("@FIL_DH_CADFABCN");
-                
+                SAPbouiCOM.Grid oGrid = (SAPbouiCOM.Grid)oForm.Items.Item("GRDCDCON").Specific;
+                SAPbouiCOM.DBDataSource headerDB = oForm.DataSources.DBDataSources.Item("@FIL_DH_CADFABCN");
+
                 string status = headerDB.GetValue("U_STATUS", 0).Trim();
                 // Disable all columns initially.
                 DisableAllGridColumns(oGrid);
@@ -2348,6 +2416,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                     return;
                 }
 
+                if (!_cadLoadedScope.ContainsKey(oForm.UniqueID)) return;
                 // Enable only the permitted input columns.
                 SetGridColumnEditable(oGrid, "Consumption", true);
                 //SetGridColumnEditable(oGrid, "Shrinkage", true);
@@ -2356,29 +2425,21 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             }
             catch (Exception ex)
             {
-                Global.GFunc.ShowError(
-                    $"CAD Grid Editability Error: {ex.Message}");
+                throw new InvalidOperationException($"CAD Grid Editability Error: {ex.Message}", ex);
             }
         }
 
 
         public static void SetGridColumnEditable(SAPbouiCOM.Grid oGrid, string colUID, bool editable)
         {
-            try
-            {
-                oGrid.Columns.Item(colUID).Editable = editable;
-            }
-            catch
-            {
-                // Column not found, ignore
-            }
+            oGrid.Columns.Item(colUID).Editable = editable;
         }
 
-        private void LoadCADConsumptionByBaseColour(SAPbouiCOM.Form oForm,string colourCode)
+        private void LoadCADConsumptionByBaseColour(SAPbouiCOM.Form oForm, string colourCode)
         {
-            SAPbouiCOM.Matrix merch =(SAPbouiCOM.Matrix)oForm.Items.Item("MTXMRCON").Specific;
+            SAPbouiCOM.Matrix merch = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXMRCON").Specific;
 
-            SAPbouiCOM.Matrix colours =(SAPbouiCOM.Matrix)oForm.Items.Item("MTXCDCLR").Specific;
+            SAPbouiCOM.Matrix colours = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXCDCLR").Specific;
 
             SAPbouiCOM.Matrix stored = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXCDCON").Specific;
 
@@ -2402,12 +2463,12 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             // Validate source Merchandise references.
             for (int row = 1; row <= merch.RowCount; row++)
             {
-                string itemCode =MatrixText(merch, "CLITMCOD", row);
+                string itemCode = MatrixText(merch, "CLITMCOD", row);
 
                 if (string.IsNullOrWhiteSpace(itemCode))
                     continue;
 
-                string merchRef =MatrixText(merch, "CLROWREF", row);
+                string merchRef = MatrixText(merch, "CLROWREF", row);
 
                 if (string.IsNullOrWhiteSpace(merchRef))
                 {
@@ -2435,14 +2496,14 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
                 for (int row = 1; row <= merch.RowCount; row++)
                 {
-                    string code =MatrixText(merch, "CLITMCOD", row);
+                    string code = MatrixText(merch, "CLITMCOD", row);
                     if (string.IsNullOrWhiteSpace(code))
                         continue;
 
                     if (IsMerchChecked(merch, row) != wantChecked)
                         continue;
 
-                    string merchRef =MatrixText(merch, "CLROWREF", row);
+                    string merchRef = MatrixText(merch, "CLROWREF", row);
 
                     // Match using permanent Merchandise reference and colour.
                     var matches = existing
@@ -2560,7 +2621,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             matrix.LoadFromDataSource();
         }
 
-        public static void AddLineIfLastRowHasValue(SAPbouiCOM.Form oForm,string matrixID,string dbTable,string columnName)
+        public static void AddLineIfLastRowHasValue(SAPbouiCOM.Form oForm, string matrixID, string dbTable, string columnName)
         {
             try
             {
@@ -2585,7 +2646,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 Application.SBO_Application.MessageBox("AddLineIfLastRowHasValue Error: " + ex.Message);
             }
         }
-        
+
 
         private void AutoResizeAllMatrixAndGridColumns(SAPbouiCOM.Form oForm)
         {
@@ -2686,6 +2747,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
                 folderMer.Width = 210;
                 folderCad.Width = 165;
+                UpdateCADSyncStatus(oForm);
             }
             catch (Exception ex)
             {
@@ -2704,6 +2766,311 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
         // ================= CAD COLOUR / CONSUMPTION HELPERS =================
 
+        private static bool IsEditableCAD(SAPbouiCOM.Form form)
+        {
+            return form.DataSources.DBDataSources.Item("@FIL_DH_CADFABCN").GetValue("U_STATUS", 0).Trim() == "D" && (form.Mode == SAPbouiCOM.BoFormMode.fm_ADD_MODE || form.Mode == SAPbouiCOM.BoFormMode.fm_OK_MODE || form.Mode == SAPbouiCOM.BoFormMode.fm_UPDATE_MODE);
+        }
+
+        private static readonly string[] SourceFields = { "UseType", "UseType Desc", "Position", "ItemCode", "Item Desc", "UoM", "Shrinkage", "Cut WD Inch", "Cut WD CM" };
+        private static string NormalizedField(string field, string value)
+        {
+            if ((field == "Shrinkage" || field == "Cut WD Inch" || field == "Cut WD CM" || field == "Consumption" || field == "Wastage" || field == "Total Consumption") && (string.IsNullOrWhiteSpace(value) || decimal.TryParse(value, out _)))
+                return string.IsNullOrWhiteSpace(value) ? "0" : decimal.Parse(value).ToString("G29", System.Globalization.CultureInfo.InvariantCulture);
+            return (value ?? "").Trim();
+        }
+
+        private static bool SameSource(Dictionary<string, string> a, Dictionary<string, string> b)
+        {
+            return SourceFields.All(f => string.Equals(NormalizedField(f, a[f]), NormalizedField(f, b[f]), StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static List<Dictionary<string, string>> MerchandiseSources(SAPbouiCOM.Form form)
+        {
+            var matrix = (SAPbouiCOM.Matrix)form.Items.Item("MTXMRCON").Specific;
+            var result = new List<Dictionary<string, string>>();
+            for (int i = 1; i <= matrix.RowCount; i++)
+            {
+                if (string.IsNullOrWhiteSpace(MatrixText(matrix, "CLITMCOD", i))) continue;
+                result.Add(NewCADFromMerch(matrix, i, IsMerchChecked(matrix, i) ? "ALLColour" : "NoColour"));
+            }
+            return result;
+        }
+
+        private static List<Dictionary<string, string>> StoredSnapshot(SAPbouiCOM.Form form)
+        {
+            // The stored matrix is not user-editable; its datasource is the working source of truth.
+            return ReadStoredCAD(form);
+        }
+
+        private static string RecordSignature(IEnumerable<Dictionary<string, string>> rows, IEnumerable<string> fields)
+        {
+            return string.Join("\u001e", rows.Select(r => string.Join("\u001f", fields.Select(f => NormalizedField(f, r[f])))).OrderBy(x => x, StringComparer.Ordinal));
+        }
+
+        private static string MerchandiseSignature(SAPbouiCOM.Form form)
+        {
+            return RecordSignature(MerchandiseSources(form), SourceFields.Concat(new[] { "MerchRef", "BSCLR" }));
+        }
+
+        private static int ReadRevision(SAPbouiCOM.Form form, string field)
+        {
+            int value;
+            return int.TryParse(form.DataSources.DBDataSources.Item("@FIL_DH_CADFABCN").GetValue(field, 0).Trim(), out value) ? Math.Max(0, value) : 0;
+        }
+
+        private static void CaptureCADBaseline(SAPbouiCOM.Form form)
+        {
+            _savedMerchSignature[form.UniqueID] = MerchandiseSignature(form);
+            _savedCADSignature[form.UniqueID] = RecordSignature(StoredSnapshot(form), CADFields);
+            _savedMerchRevision[form.UniqueID] = ReadRevision(form, "U_MERREV");
+        }
+
+        private static List<Tuple<string, string>> ExpectedColourList(SAPbouiCOM.Form form, List<Dictionary<string, string>> sources)
+        {
+            var dt = form.DataSources.DataTables.Item("DT_CLR");
+            var result = new List<Tuple<string, string>>();
+            var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < dt.Rows.Count; i++)
+            {
+                string code = dt.GetValue("Colour Code", i).ToString().Trim();
+                if (!string.IsNullOrWhiteSpace(code) && !IsAllCADColour(code) && !IsNoCADColour(code) && keys.Add(code)) result.Add(Tuple.Create(code, dt.GetValue("Colour Name", i).ToString().Trim()));
+            }
+            if (sources.Any(x => IsNoCADColour(x["BSCLR"]))) result.Add(Tuple.Create("NoColour", "NoColour"));
+            return result;
+        }
+
+        private static List<Dictionary<string, string>> ExpectedCADRows(SAPbouiCOM.Form form, List<Dictionary<string, string>> sources, bool bulk)
+        {
+            var colours = ExpectedColourList(form, sources).Select(x => x.Item1).Where(x => !IsNoCADColour(x)).ToList();
+            var result = new List<Dictionary<string, string>>();
+            foreach (var source in sources)
+            {
+                IEnumerable<string> groups = IsNoCADColour(source["BSCLR"]) ? new[] { "NoColour" } : colours.Concat(bulk ? new[] { "ALLColour" } : new string[0]);
+                foreach (string colour in groups) { var row = new Dictionary<string, string>(source); row["BSCLR"] = colour; result.Add(row); }
+            }
+            return result;
+        }
+
+        private static bool HasStaleCAD(SAPbouiCOM.Form form)
+        {
+            var stored = StoredSnapshot(form);
+            if (stored.Count == 0) return false;
+            var sources = MerchandiseSources(form);
+            var expected = ExpectedCADRows(form, sources, stored.Any(x => IsAllCADColour(x["BSCLR"])));
+            var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var row in stored)
+            {
+                if (string.IsNullOrWhiteSpace(row["MerchRef"]) || !keys.Add(GetCADRecordKey(row)) || !expected.Any(x => string.Equals(GetCADRecordKey(x), GetCADRecordKey(row), StringComparison.OrdinalIgnoreCase) && SameSource(x, row))) return true;
+            }
+            // A partially entered document may be saved colour by colour. Missing rows within an already prepared scope require Refresh.
+            var prepared = new HashSet<string>(stored.Select(x => IsAllCADColour(x["BSCLR"]) ? "ALLColour" : x["BSCLR"]), StringComparer.OrdinalIgnoreCase);
+            if (expected.Any(x => prepared.Contains(x["BSCLR"]) && !keys.Contains(GetCADRecordKey(x)))) return true;
+            // A newly required NoColour scope must be reconciled when the colour list has not been updated.
+            var groups = ReadCADColours((SAPbouiCOM.Matrix)form.Items.Item("MTXCDCLR").Specific);
+            return !new HashSet<string>(groups, StringComparer.OrdinalIgnoreCase).SetEquals(ExpectedColourList(form, sources).Select(x => x.Item1));
+        }
+
+        private static bool IsCADComplete(SAPbouiCOM.Form form)
+        {
+            if (_migrationBlocked.Contains(form.UniqueID)) return false;
+            var sources = MerchandiseSources(form);
+            var stored = StoredSnapshot(form);
+            if (sources.Count == 0 || stored.Count == 0 || sources.Any(x => string.IsNullOrWhiteSpace(x["MerchRef"])) || sources.Select(x => x["MerchRef"]).Distinct(StringComparer.OrdinalIgnoreCase).Count() != sources.Count) return false;
+            var colours = ExpectedColourList(form, sources);
+            if (sources.Any(x => IsAllCADColour(x["BSCLR"])) && !colours.Any(x => !IsNoCADColour(x.Item1))) return false;
+            var actualColours = ReadCADColours((SAPbouiCOM.Matrix)form.Items.Item("MTXCDCLR").Specific);
+            if (!new HashSet<string>(actualColours, StringComparer.OrdinalIgnoreCase).SetEquals(colours.Select(x => x.Item1))) return false;
+            var expected = ExpectedCADRows(form, sources, stored.Any(x => IsAllCADColour(x["BSCLR"])));
+            if (expected.Count != stored.Count) return false;
+            var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var row in stored)
+            {
+                if (!keys.Add(GetCADRecordKey(row)) || !expected.Any(x => string.Equals(GetCADRecordKey(x), GetCADRecordKey(row), StringComparison.OrdinalIgnoreCase) && SameSource(x, row))) return false;
+                decimal c, w, t;
+                if (!decimal.TryParse(row["Consumption"], out c) || c < 0 || !decimal.TryParse(row["Wastage"], out w) || w < 0 || !decimal.TryParse(row["Total Consumption"], out t) || Math.Abs(t - (c + c * w / 100)) > 0.0001m) return false;
+            }
+            return true;
+        }
+
+        private static void PrepareCADRevisions(SAPbouiCOM.Form form)
+        {
+            var db = form.DataSources.DBDataSources.Item("@FIL_DH_CADFABCN");
+            int revision;
+            if (!_savedMerchRevision.TryGetValue(form.UniqueID, out revision)) revision = ReadRevision(form, "U_MERREV");
+            string previous;
+            if (!_savedMerchSignature.TryGetValue(form.UniqueID, out previous)) previous = "";
+            if (previous != MerchandiseSignature(form) || revision == 0) revision = checked(revision + 1);
+            db.SetValue("U_MERREV", 0, revision.ToString());
+            if (IsCADComplete(form)) db.SetValue("U_CADREV", 0, revision.ToString());
+            else if (ReadRevision(form, "U_CADREV") >= revision) db.SetValue("U_CADREV", 0, Math.Max(0, revision - 1).ToString());
+        }
+
+        private static void UpdateCADSyncStatus(SAPbouiCOM.Form form)
+        {
+            if (form.Mode == SAPbouiCOM.BoFormMode.fm_FIND_MODE || !_statusUpdating.Add(form.UniqueID)) return;
+            try
+            {
+                var sources = MerchandiseSources(form);
+                var stored = StoredSnapshot(form);
+                string previous, previousCAD, gridBaseline;
+                bool merchChanged = !_savedMerchSignature.TryGetValue(form.UniqueID, out previous) || previous != MerchandiseSignature(form);
+                bool cadChanged = !_savedCADSignature.TryGetValue(form.UniqueID, out previousCAD) || previousCAD != RecordSignature(stored, CADFields);
+                bool gridDirty = _cadGridBaseline.TryGetValue(form.UniqueID, out gridBaseline) && gridBaseline != CADGridSignature(form);
+                bool blocked = _migrationBlocked.Contains(form.UniqueID);
+                bool stale = HasStaleCAD(form);
+                bool complete = IsCADComplete(form);
+                bool confirmed = form.DataSources.DBDataSources.Item("@FIL_DH_CADFABCN").GetValue("U_STATUS", 0).Trim() == "C";
+                string ms = sources.Count == 0 ? "Not Entered" : merchChanged ? "Unsaved Changes" : "Ready";
+                string cs = confirmed ? "Confirmed" : blocked ? "Reference Error" : gridDirty ? "Unsaved Changes" : stored.Count == 0 ? "Not Loaded" : stale && !complete ? "Refresh Required" : complete ? (merchChanged || cadChanged ? "Update Pending" : "Synchronized") : "In Progress";
+                ((SAPbouiCOM.StaticText)form.Items.Item("STMERSTS").Specific).Caption = "Merchandise: " + ms;
+                ((SAPbouiCOM.StaticText)form.Items.Item("STCADSTS").Specific).Caption = "CAD: " + cs;
+                form.Items.Item("BTNRFRSH").Enabled = IsEditableCAD(form) && !blocked && sources.Count > 0 && (stored.Count > 0 || gridDirty);
+                UpdateCADLoadButtonState(form);
+                if ((stale && !complete || blocked) && !gridDirty) { DisableAllGridColumns((SAPbouiCOM.Grid)form.Items.Item("GRDCDCON").Specific); ResetCADLoadedScope(form); }
+                // Prevent bypassing CAD field ownership through the temporary matrix.
+                form.Items.Item("MTXCDCON").Enabled = false;
+            }
+            finally { _statusUpdating.Remove(form.UniqueID); }
+        }
+
+        private void MTXMRCON_ValidateAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
+        {
+            try { if (pVal.Row > 0) UpdateCADSyncStatus(Application.SBO_Application.Forms.Item(pVal.FormUID)); }
+            catch (Exception ex) { Global.GFunc.ShowError($"CAD Status Error: {ex.Message}"); }
+        }
+
+        private void MTXMRCON_ClickAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
+        {
+            if (pVal.ColUID != "CLCLRAPL" || pVal.Row <= 0) return;
+            try { UpdateCADSyncStatus(Application.SBO_Application.Forms.Item(pVal.FormUID)); }
+            catch (Exception ex) { Global.GFunc.ShowError($"CAD Status Error: {ex.Message}"); }
+        }
+
+        private static void CopyCADInputs(Dictionary<string, string> destination, Dictionary<string, string> source)
+        {
+            destination["Consumption"] = source["Consumption"];
+            destination["Wastage"] = source["Wastage"];
+            destination["Remarks"] = source["Remarks"];
+            decimal c, w;
+            if (!decimal.TryParse(destination["Consumption"], out c) || c < 0 || !decimal.TryParse(destination["Wastage"], out w) || w < 0) throw new InvalidOperationException("Invalid stored consumption or wastage.");
+            destination["Total Consumption"] = (c + c * w / 100).ToString("0.######");
+        }
+
+        private void BTNRFRSH_PressedAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
+        {
+            SAPbouiCOM.Form form = null;
+            bool frozen = false;
+            try
+            {
+                form = Application.SBO_Application.Forms.Item(pVal.FormUID);
+                if (!IsEditableCAD(form) || _migrationBlocked.Contains(form.UniqueID)) return;
+                string previousScope;
+                _cadLoadedScope.TryGetValue(form.UniqueID, out previousScope);
+                var sources = MerchandiseSources(form);
+                var existing = StoredSnapshot(form);
+                ValidateStoredCADRecords(existing);
+                if (existing.Count == 0)
+                {
+                    if (Application.SBO_Application.MessageBox("Discard the working CAD grid and reload from Merchandise?", 2, "OK", "Cancel") != 1) return;
+                    ClearCADWorkingGrid(form);
+                    WriteCADColours(form, ExpectedColourList(form, sources));
+                    if (form.Mode == SAPbouiCOM.BoFormMode.fm_OK_MODE) form.Mode = SAPbouiCOM.BoFormMode.fm_UPDATE_MODE;
+                    UpdateCADSyncStatus(form);
+                    return;
+                }
+                if (sources.Count == 0 || sources.Any(x => string.IsNullOrWhiteSpace(x["MerchRef"])) || sources.Select(x => x["MerchRef"]).Distinct(StringComparer.OrdinalIgnoreCase).Count() != sources.Count) throw new InvalidOperationException("Invalid Merchandise references.");
+                var colours = ExpectedColourList(form, sources);
+                if (!colours.Any(x => !IsNoCADColour(x.Item1))) throw new InvalidOperationException("Fetch physical colours before Refresh.");
+                bool bulk = existing.Any(x => IsAllCADColour(x["BSCLR"]));
+                var result = ExpectedCADRows(form, sources, bulk);
+                var oldByKey = existing.ToDictionary(GetCADRecordKey, StringComparer.OrdinalIgnoreCase);
+                var resetRefs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var reviewRefs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var source in sources)
+                {
+                    var related = existing.Where(x => string.Equals(x["MerchRef"], source["MerchRef"], StringComparison.OrdinalIgnoreCase)).ToList();
+                    if (related.Count == 0) continue;
+                    if (related.Any(x => !string.Equals(x["UoM"], source["UoM"], StringComparison.OrdinalIgnoreCase))) { resetRefs.Add(source["MerchRef"]); continue; }
+                    if (related.Any(x => !string.Equals(x["ItemCode"], source["ItemCode"], StringComparison.OrdinalIgnoreCase)))
+                    {
+                        int choice = Application.SBO_Application.MessageBox($"Material changed to {source["ItemCode"]}. Reset consumption, keep compatible UoM values, or cancel Refresh?", 3, "Reset", "Keep", "Cancel");
+                        if (choice == 3 || choice == 0) return;
+                        if (choice == 1) resetRefs.Add(source["MerchRef"]);
+                    }
+                    if (related.Any(x => !SameSource(x, source))) reviewRefs.Add(source["MerchRef"]);
+                }
+                foreach (var row in result)
+                {
+                    if (resetRefs.Contains(row["MerchRef"])) continue;
+                    Dictionary<string, string> old;
+                    if (oldByKey.TryGetValue(GetCADRecordKey(row), out old)) { CopyCADInputs(row, old); continue; }
+                    var related = existing.Where(x => string.Equals(x["MerchRef"], row["MerchRef"], StringComparison.OrdinalIgnoreCase)).ToList();
+                    if (related.Count == 0) continue;
+                    if (IsNoCADColour(row["BSCLR"]))
+                    {
+                        var common = related.FirstOrDefault(x => IsAllCADColour(x["BSCLR"]));
+                        bool identical = related.Select(x => RecordSignature(new[] { x }, new[] { "Consumption", "Wastage", "Remarks" })).Distinct().Count() == 1;
+                        if (identical) CopyCADInputs(row, related[0]);
+                        else if (common != null)
+                        {
+                            int choice = Application.SBO_Application.MessageBox($"Colour applicability changed for {row["ItemCode"]}. Use common ALLColour values or reset?", 3, "Common", "Reset", "Cancel");
+                            if (choice == 3 || choice == 0) return;
+                            if (choice == 1) CopyCADInputs(row, common);
+                        }
+                        else if (Application.SBO_Application.MessageBox($"Different colour values exist for {row["ItemCode"]}. Reset NoColour consumption?", 2, "Reset", "Cancel") != 1) return;
+                    }
+                    else
+                    {
+                        var noColour = related.FirstOrDefault(x => IsNoCADColour(x["BSCLR"]));
+                        var common = related.FirstOrDefault(x => IsAllCADColour(x["BSCLR"]));
+                        if (noColour != null) { CopyCADInputs(row, noColour); reviewRefs.Add(row["MerchRef"]); }
+                        else if (common != null) CopyCADInputs(row, common);
+                    }
+                }
+                ValidateStoredCADRecords(result);
+                var newKeys = new HashSet<string>(result.Select(GetCADRecordKey), StringComparer.OrdinalIgnoreCase);
+                int added = result.Count(x => !oldByKey.ContainsKey(GetCADRecordKey(x)));
+                int removed = existing.Count(x => !newKeys.Contains(GetCADRecordKey(x)));
+                int changed = result.Count(x => oldByKey.ContainsKey(GetCADRecordKey(x)) && RecordSignature(new[] { x }, CADFields) != RecordSignature(new[] { oldByKey[GetCADRecordKey(x)] }, CADFields));
+                string baseline;
+                bool dirty = _cadGridBaseline.TryGetValue(form.UniqueID, out baseline) && baseline != CADGridSignature(form);
+                if (added == 0 && removed == 0 && changed == 0 && !dirty && !HasStaleCAD(form))
+                {
+                    Application.SBO_Application.StatusBar.SetText("CAD is already up to date.", SAPbouiCOM.BoMessageTime.bmt_Short, SAPbouiCOM.BoStatusBarMessageType.smt_Success);
+                    return;
+                }
+                if (Application.SBO_Application.MessageBox($"Refresh CAD from Merchandise?\nAdded: {added}, Modified: {changed}, Removed: {removed}.\nReview materials: {reviewRefs.Count}; reset materials: {resetRefs.Count}. New/reset values start at zero. Review consumption before confirming.\n" + (dirty ? "Unsaved grid changes will be discarded.\n" : "") + "Existing matching colour overrides will be preserved.", 2, "OK", "Cancel") != 1) return;
+                form.Freeze(true); frozen = true;
+                var colourMatrix = (SAPbouiCOM.Matrix)form.Items.Item("MTXCDCLR").Specific;
+                var colourDB = form.DataSources.DBDataSources.Item("@FIL_DR_CADFABCL");
+                var oldColours = new List<Tuple<string, string>>();
+                for (int i = 0; i < colourDB.Size; i++) { string code = colourDB.GetValue("U_COLORCODE", i).Trim(); if (code != "") oldColours.Add(Tuple.Create(code, colourDB.GetValue("U_COLORNAME", i).Trim())); }
+                try { WriteStoredCAD(form, result); WriteCADColours(form, colours); }
+                catch { WriteStoredCAD(form, existing); WriteCADColours(form, oldColours); throw; }
+                if (form.Mode == SAPbouiCOM.BoFormMode.fm_OK_MODE) form.Mode = SAPbouiCOM.BoFormMode.fm_UPDATE_MODE;
+                LoadCADConsumptionDetails(form.UniqueID);
+                if (!string.IsNullOrWhiteSpace(previousScope) && !IsAllCADColour(previousScope) && colours.Any(x => string.Equals(x.Item1, previousScope, StringComparison.OrdinalIgnoreCase)))
+                {
+                    FillCADGrid(form, result.Where(x => string.Equals(x["BSCLR"], previousScope, StringComparison.OrdinalIgnoreCase)).ToList(), false);
+                    ((SAPbouiCOM.EditText)form.Items.Item("ETCDCLR").Specific).Value = previousScope;
+                    DisableAllGridColumns((SAPbouiCOM.Grid)form.Items.Item("GRDCDCON").Specific);
+                    RememberCADGrid(form);
+                }
+                UpdateCADSyncStatus(form);
+                Application.SBO_Application.StatusBar.SetText("CAD refreshed. Review consumption and click SAP Update to persist.", SAPbouiCOM.BoMessageTime.bmt_Short, SAPbouiCOM.BoStatusBarMessageType.smt_Success);
+            }
+            catch (Exception ex) { Global.GFunc.ShowError($"CAD Refresh Error: {ex.Message}"); }
+            finally { if (frozen && form != null) form.Freeze(false); }
+        }
+
+        private static void WriteCADColours(SAPbouiCOM.Form form, List<Tuple<string, string>> colours)
+        {
+            var db = form.DataSources.DBDataSources.Item("@FIL_DR_CADFABCL");
+            db.Clear();
+            for (int i = 0; i < colours.Count; i++) { db.InsertRecord(i); db.SetValue("LineId", i, (i + 1).ToString()); db.SetValue("U_COLORCODE", i, colours[i].Item1); db.SetValue("U_COLORNAME", i, colours[i].Item2); }
+            ((SAPbouiCOM.Matrix)form.Items.Item("MTXCDCLR").Specific).LoadFromDataSource();
+        }
+
         private static void UpdateCADLoadButtonState(SAPbouiCOM.Form oForm)
         {
             SAPbouiCOM.DBDataSource headerDB = oForm.DataSources.DBDataSources.Item("@FIL_DH_CADFABCN");
@@ -2719,7 +3086,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
             bool hasColours = ReadCADColours(colours).Any(x => !IsAllCADColour(x) && !IsNoCADColour(x));
 
-            oForm.Items.Item("BTNLDCAD").Enabled = editable && chk.Checked && hasColours;
+            oForm.Items.Item("BTNLDCAD").Enabled = editable && chk.Checked && hasColours && !_migrationBlocked.Contains(oForm.UniqueID) && !HasStaleCAD(oForm);
         }
 
         private static void ClearCADWorkingGrid(SAPbouiCOM.Form oForm)
@@ -2750,7 +3117,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             // Generate reference only if it does not already exist.
             if (string.IsNullOrWhiteSpace(rowRef))
             {
-                db.SetValue("U_ROWREF",rowIndex,Guid.NewGuid().ToString("N"));
+                db.SetValue("U_ROWREF", rowIndex, Guid.NewGuid().ToString("N"));
             }
         }
 
@@ -2758,8 +3125,8 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
         {
             try
             {
-                SAPbouiCOM.Matrix matrix =(SAPbouiCOM.Matrix)oForm.Items.Item("MTXMRCON").Specific;
-                SAPbouiCOM.DBDataSource db =oForm.DataSources.DBDataSources.Item("@FIL_DR_CADMFAB");
+                SAPbouiCOM.Matrix matrix = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXMRCON").Specific;
+                SAPbouiCOM.DBDataSource db = oForm.DataSources.DBDataSources.Item("@FIL_DR_CADMFAB");
 
                 matrix.FlushToDataSource();
 
@@ -2767,7 +3134,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
                 for (int i = 0; i < db.Size; i++)
                 {
-                    string itemCode =db.GetValue("U_ITEMCODE", i).Trim();
+                    string itemCode = db.GetValue("U_ITEMCODE", i).Trim();
 
                     // Ignore empty merchandise rows.
                     if (string.IsNullOrWhiteSpace(itemCode))
@@ -2884,8 +3251,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                         hasChanges = true;
                     }
 
-                    if (!uniqueReferences.Contains(merchRef))
-                        throw new InvalidOperationException($"Invalid Merchandise reference in CAD row {i + 1}.");
+                    // A previously assigned reference may be orphaned after a Draft merchandise deletion. Refresh reconciles it.
 
                     string key = merchRef + "|" + (IsAllCADColour(colour) ? "ALLColour" : colour);
 
@@ -3027,9 +3393,9 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
         private static SAPbouiCOM.DataTable EnsureCADGridSchema(SAPbouiCOM.Form form)
         {
-            SAPbouiCOM.DataTable dt =form.DataSources.DataTables.Item("DT_CADCN");
+            SAPbouiCOM.DataTable dt = form.DataSources.DataTables.Item("DT_CADCN");
 
-            if (dt.Columns.Count != CADFields.Length ||!Enumerable.Range(0, CADFields.Length).All(i => dt.Columns.Item(i).Name == CADFields[i]))
+            if (dt.Columns.Count != CADFields.Length || !Enumerable.Range(0, CADFields.Length).All(i => dt.Columns.Item(i).Name == CADFields[i]))
             {
                 string query = @"
                                 SELECT
@@ -3057,19 +3423,19 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             return dt;
         }
 
-        private static Dictionary<string, string> NewCADFromMerch(SAPbouiCOM.Matrix matrix,int i,string colour)
+        private static Dictionary<string, string> NewCADFromMerch(SAPbouiCOM.Matrix matrix, int i, string colour)
         {
             var row = CADFields.ToDictionary(x => x, x => "");
 
             row["UseType"] = MatrixText(matrix, "CLUSETYP", i);
-            row["UseType Desc"] =MatrixText(matrix, "CLUSDESC", i);
-            row["Position"] =MatrixText(matrix, "CLPOS", i);
+            row["UseType Desc"] = MatrixText(matrix, "CLUSDESC", i);
+            row["Position"] = MatrixText(matrix, "CLPOS", i);
             row["ItemCode"] = MatrixText(matrix, "CLITMCOD", i);
-            row["Item Desc"] =MatrixText(matrix, "CLITMNAM", i);
-            row["UoM"] =MatrixText(matrix, "CLUOM", i);
-            row["Shrinkage"] =MatrixText(matrix, "CLSHRKPR", i);
+            row["Item Desc"] = MatrixText(matrix, "CLITMNAM", i);
+            row["UoM"] = MatrixText(matrix, "CLUOM", i);
+            row["Shrinkage"] = MatrixText(matrix, "CLSHRKPR", i);
             row["Cut WD Inch"] = MatrixText(matrix, "CLCTWDIN", i);
-            row["Cut WD CM"] =MatrixText(matrix, "CLCTWDCM", i);
+            row["Cut WD CM"] = MatrixText(matrix, "CLCTWDCM", i);
             row["Consumption"] = "0";
             row["Wastage"] = "0";
             row["Total Consumption"] = "0";
@@ -3089,7 +3455,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                    row["Position"].Equals(position, StringComparison.OrdinalIgnoreCase);
         }
 
-        private static bool SameCADReference(Dictionary<string, string> row,string colour,string merchRef)
+        private static bool SameCADReference(Dictionary<string, string> row, string colour, string merchRef)
         {
             if (string.IsNullOrWhiteSpace(merchRef))
                 return false;
@@ -3100,8 +3466,8 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             if (string.IsNullOrWhiteSpace(savedRef))
                 return false;
 
-            return string.Equals(savedRef,merchRef, StringComparison.OrdinalIgnoreCase) &&
-                   string.Equals(row["BSCLR"],colour,StringComparison.OrdinalIgnoreCase);
+            return string.Equals(savedRef, merchRef, StringComparison.OrdinalIgnoreCase) &&
+                   string.Equals(row["BSCLR"], colour, StringComparison.OrdinalIgnoreCase);
         }
 
         private static string GetCADRecordKey(Dictionary<string, string> row)
@@ -3374,9 +3740,9 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
         private static bool ValidateCADColourConsistency(SAPbouiCOM.Form form)
         {
-            SAPbouiCOM.Matrix merch =(SAPbouiCOM.Matrix)form.Items.Item("MTXMRCON").Specific;
-            SAPbouiCOM.Matrix colours =(SAPbouiCOM.Matrix)form.Items.Item("MTXCDCLR").Specific;
-            SAPbouiCOM.Matrix stored =(SAPbouiCOM.Matrix)form.Items.Item("MTXCDCON").Specific;
+            SAPbouiCOM.Matrix merch = (SAPbouiCOM.Matrix)form.Items.Item("MTXMRCON").Specific;
+            SAPbouiCOM.Matrix colours = (SAPbouiCOM.Matrix)form.Items.Item("MTXCDCLR").Specific;
+            SAPbouiCOM.Matrix stored = (SAPbouiCOM.Matrix)form.Items.Item("MTXCDCON").Specific;
 
             merch.FlushToDataSource();
             stored.FlushToDataSource();
@@ -3473,152 +3839,27 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
         // Invoked from Menu.cs MenuUID 1293 BEFORE action. Cancel the SAP default and delete synchronously.
         public static void DeleteCADSelectedRow(SAPbouiCOM.Form form)
         {
-            if (!_cadDeleteContext.TryGetValue(form.UniqueID, out var info))
-            {
-                Global.GFunc.ShowError("Please right-click and select a CAD row to delete.");
-                return;
-            }
-
+            if (!_cadDeleteContext.TryGetValue(form.UniqueID, out var info)) return;
             _cadDeleteContext.Remove(form.UniqueID);
-
-            if (form.Mode != SAPbouiCOM.BoFormMode.fm_ADD_MODE &&
-                form.Mode != SAPbouiCOM.BoFormMode.fm_UPDATE_MODE &&
-                form.Mode != SAPbouiCOM.BoFormMode.fm_OK_MODE)
-            {
-                Global.GFunc.ShowError("Row deletion is not allowed in this form mode.");
-                return;
-            }
-
-            if (!CheckCADGridSaved(form)) return;
-
+            if (!IsEditableCAD(form) || info.Item1 != "MTXMRCON" || !CheckCADGridSaved(form)) return;
             bool frozen = false;
-
             try
             {
-                form.Freeze(true);
-                frozen = true;
-
-                SAPbouiCOM.Matrix merch = (SAPbouiCOM.Matrix)form.Items.Item("MTXMRCON").Specific;
-                SAPbouiCOM.Matrix stored = (SAPbouiCOM.Matrix)form.Items.Item("MTXCDCON").Specific;
-                SAPbouiCOM.Grid grid = (SAPbouiCOM.Grid)form.Items.Item("GRDCDCON").Specific;
-
-                stored.FlushToDataSource();
-                var data = ReadStoredCAD(form);
-
-                if (info.Item1 == "MTXMRCON")
-                {
-                    int rowIndex = info.Item2;
-
-                    if (rowIndex < 1 || rowIndex > merch.RowCount)
-                    {
-                        Global.GFunc.ShowError("Please select a valid merchandise row.");
-                        return;
-                    }
-
-                    string code = MatrixText(merch, "CLITMCOD", rowIndex);
-                    string position = MatrixText(merch, "CLPOS", rowIndex);
-                    string useType = MatrixText(merch, "CLUSETYP", rowIndex);
-
-                    if (string.IsNullOrWhiteSpace(code)) return;
-
-                    merch.FlushToDataSource();
-
-                    SAPbouiCOM.DBDataSource db = form.DataSources.DBDataSources.Item("@FIL_DR_CADMFAB");
-
-                    if (rowIndex - 1 >= db.Size)
-                    {
-                        Global.GFunc.ShowError("Invalid Merchandise Consumption datasource row.");
-                        return;
-                    }
-
-                    db.RemoveRecord(rowIndex - 1);
-
-                    for (int i = 0; i < db.Size; i++)
-                        db.SetValue("LineId", i, (i + 1).ToString());
-
-                    merch.LoadFromDataSource();
-
-                    data.RemoveAll(x =>
-                        x["ItemCode"].Equals(code, StringComparison.OrdinalIgnoreCase) &&
-                        x["Position"].Equals(position, StringComparison.OrdinalIgnoreCase) &&
-                        x["UseType"].Equals(useType, StringComparison.OrdinalIgnoreCase));
-
-                    WriteStoredCAD(form, data);
-
-                    RemoveCADGridRows(form, x =>
-                        x["ItemCode"].Equals(code, StringComparison.OrdinalIgnoreCase) &&
-                        x["Position"].Equals(position, StringComparison.OrdinalIgnoreCase) &&
-                        x["UseType"].Equals(useType, StringComparison.OrdinalIgnoreCase));
-                }
-                else if (info.Item1 == "GRDCDCON")
-                {
-                    int selectedRow = info.Item2;
-
-                    if (selectedRow < 0 || selectedRow >= grid.Rows.Count)
-                    {
-                        Global.GFunc.ShowError("Please select a valid CAD Consumption grid row.");
-                        return;
-                    }
-
-                    int dtRow = grid.GetDataTableRowIndex(selectedRow);
-                    SAPbouiCOM.DataTable dt = grid.DataTable;
-
-                    if (dtRow < 0 || dtRow >= dt.Rows.Count)
-                    {
-                        Global.GFunc.ShowError("Invalid CAD Consumption datasource row.");
-                        return;
-                    }
-
-                    string code = dt.GetValue("ItemCode", dtRow).ToString().Trim();
-                    string position = dt.GetValue("Position", dtRow).ToString().Trim();
-                    string colour = dt.GetValue("BSCLR", dtRow).ToString().Trim();
-                    string useType = dt.GetValue("UseType", dtRow).ToString().Trim();
-
-                    if (string.IsNullOrWhiteSpace(code))
-                    {
-                        Global.GFunc.ShowError("Cannot delete an empty CAD Consumption row.");
-                        return;
-                    }
-
-                    int removedCount = data.RemoveAll(x =>
-                        SameCADKey(x, colour, useType, code, position));
-
-                    if (removedCount == 0)
-                    {
-                        Global.GFunc.ShowError("Matching CAD Consumption record was not found in the stored datasource.");
-                        return;
-                    }
-
-                    // Update DBDataSource and refresh MTXCDCON.
-                    WriteStoredCAD(form, data);
-
-                    // Remove the selected record from GRDCDCON.
-                    dt.Rows.Remove(dtRow);
-                }
-                else
-                {
-                    Global.GFunc.ShowError("Invalid CAD row selection.");
-                    return;
-                }
-
-                RememberCADGrid(form);
-
-                if (form.Mode == SAPbouiCOM.BoFormMode.fm_OK_MODE)
-                    form.Mode = SAPbouiCOM.BoFormMode.fm_UPDATE_MODE;
-
-                Application.SBO_Application.StatusBar.SetText(
-                    "CAD row deleted successfully. Click SAP Update/Add to save changes.",
-                    SAPbouiCOM.BoMessageTime.bmt_Short,
-                    SAPbouiCOM.BoStatusBarMessageType.smt_Success);
+                var merch = (SAPbouiCOM.Matrix)form.Items.Item("MTXMRCON").Specific;
+                if (info.Item2 < 1 || info.Item2 > merch.RowCount || string.IsNullOrWhiteSpace(MatrixText(merch, "CLITMCOD", info.Item2))) return;
+                if (Application.SBO_Application.MessageBox("Delete this Merchandise row? Existing CAD records will remain until Refresh.", 2, "OK", "Cancel") != 1) return;
+                form.Freeze(true); frozen = true;
+                merch.FlushToDataSource();
+                var db = form.DataSources.DBDataSources.Item("@FIL_DR_CADMFAB");
+                db.RemoveRecord(info.Item2 - 1);
+                merch.LoadFromDataSource();
+                if (form.Mode == SAPbouiCOM.BoFormMode.fm_OK_MODE) form.Mode = SAPbouiCOM.BoFormMode.fm_UPDATE_MODE;
+                if (merch.RowCount == 0) { db.InsertRecord(0); merch.LoadFromDataSource(); }
+                AddLineIfLastRowHasValue(form, "MTXMRCON", "@FIL_DR_CADMFAB", "U_ITEMCODE");
+                UpdateCADSyncStatus(form);
             }
-            catch (Exception ex)
-            {
-                Global.GFunc.ShowError($"CAD Delete Row Error: {ex.Message}");
-            }
-            finally
-            {
-                if (frozen) form.Freeze(false);
-            }
+            catch (Exception ex) { Global.GFunc.ShowError($"CAD Delete Row Error: {ex.Message}"); }
+            finally { if (frozen) form.Freeze(false); }
         }
 
         private static void RemoveCADGridRows(SAPbouiCOM.Form form, Func<Dictionary<string, string>, bool> remove)

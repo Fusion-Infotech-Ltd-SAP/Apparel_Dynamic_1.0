@@ -376,74 +376,101 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
         private void BTNSAVE_PressedAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
         {
             SAPbouiCOM.Form oForm = null;
+            bool frozen = false;
 
             try
             {
                 oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
 
-                string colour = ((SAPbouiCOM.EditText)oForm.Items.Item("ETCDCLR").Specific).Value.Trim();
+                SAPbouiCOM.DBDataSource headerDB = oForm.DataSources.DBDataSources.Item("@FIL_DH_CADFABCN");
+                SAPbouiCOM.CheckBox chk = (SAPbouiCOM.CheckBox)oForm.Items.Item("CHKALCLR").Specific;
 
-                if (string.IsNullOrWhiteSpace(colour))
-                {
-                    Global.GFunc.ShowError("Please select CAD colour first.");
+                if (headerDB.GetValue("U_STATUS", 0).Trim() != "D" || oForm.Mode == SAPbouiCOM.BoFormMode.fm_VIEW_MODE || oForm.Mode == SAPbouiCOM.BoFormMode.fm_FIND_MODE)
                     return;
-                }
 
-                oForm.Freeze(true);
+                if (!_cadLoadedScope.TryGetValue(oForm.UniqueID, out string activeScope))
+                    throw new InvalidOperationException("Please load CAD consumption before saving.");
+
+                string selectedColour = ((SAPbouiCOM.EditText)oForm.Items.Item("ETCDCLR").Specific).Value.Trim();
+                bool isBulk = IsAllCADColour(activeScope);
+
+                if (!string.Equals(activeScope, selectedColour, StringComparison.OrdinalIgnoreCase) || chk.Checked != isBulk)
+                    throw new InvalidOperationException("Selected colour does not match the loaded CAD scope.");
+
+                SAPbouiCOM.Matrix merch = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXMRCON").Specific;
+                SAPbouiCOM.Matrix stored = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXCDCON").Specific;
+                SAPbouiCOM.Matrix colours = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXCDCLR").Specific;
+
+                merch.FlushToDataSource();
+                stored.FlushToDataSource();
+
+                var groups = ReadCADColours(colours);
+
+                if (!isBulk && !groups.Contains(activeScope, StringComparer.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Selected CAD colour is no longer available.");
 
                 var gridRows = ReadCADGrid(oForm);
-                if (gridRows.Count == 0)
-                {
-                    Global.GFunc.ShowError("No CAD consumption records are loaded. Please load CAD before saving.");
-                    return;
-                }
-                var scope = IsAllCADColour(colour)
-                    ? ReadCADColours((SAPbouiCOM.Matrix)oForm.Items.Item("MTXCDCLR").Specific)
-                        .Where(x => !IsAllCADColour(x)).ToList()
-                    : new List<string> { colour };
+                var existing = ReadStoredCAD(oForm);
 
-                if (scope.Count == 0)
-                {
-                    Global.GFunc.ShowError("Please click Load Colour first.");
-                    return;
-                }
+                ValidateCADRowsForSave(oForm, gridRows, activeScope);
+                ValidateStoredCADRecords(existing);
 
-                foreach (var row in gridRows)
+                List<Dictionary<string, string>> finalRecords;
+
+                if (isBulk)
                 {
-                    if (!scope.Any(x => x.Equals(row["BSCLR"], StringComparison.OrdinalIgnoreCase)))
+                    finalRecords = BuildBulkCADRecords(oForm, gridRows);
+
+                    if (existing.Count > 0)
                     {
-                        Global.GFunc.ShowError("Grid contains a colour outside the selected scope. Save cancelled.");
-                        return;
+                        int answer = Application.SBO_Application.MessageBox("Existing CAD consumption records are available.\n\nSaving ALLColour consumption will replace existing colour-wise consumption values.\n\nAre you sure you want to continue?", 2, "OK", "Cancel");
+
+                        if (answer != 1)
+                            return;
                     }
                 }
+                else
+                {
+                    finalRecords = BuildIndividualCADRecords(existing, gridRows, activeScope);
+                }
 
-                SAPbouiCOM.Matrix mtx = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXCDCON").Specific;
-                mtx.FlushToDataSource();
+                // Validate all records before modifying the stored CAD matrix.
+                ValidateStoredCADRecords(finalRecords);
 
-                var all = ReadStoredCAD(oForm)
-                    .Where(x => !scope.Any(y => y.Equals(x["BSCLR"], StringComparison.OrdinalIgnoreCase)))
-                    .ToList();
+                oForm.Freeze(true);
+                frozen = true;
 
-                all.AddRange(gridRows);
-
-                WriteStoredCAD(oForm, all);
-                RememberCADGrid(oForm);
+                try
+                {
+                    WriteStoredCAD(oForm, finalRecords);
+                }
+                catch
+                {
+                    // Attempt to restore previous records if writing fails.
+                    WriteStoredCAD(oForm, existing);
+                    throw;
+                }
 
                 if (oForm.Mode == SAPbouiCOM.BoFormMode.fm_OK_MODE)
                     oForm.Mode = SAPbouiCOM.BoFormMode.fm_UPDATE_MODE;
 
-                Application.SBO_Application.StatusBar.SetText(
-                    "CAD consumption updated. Click SAP Update/Add to persist changes.",
-                    SAPbouiCOM.BoMessageTime.bmt_Short,
-                    SAPbouiCOM.BoStatusBarMessageType.smt_Success);
+                FillCADGrid(oForm, gridRows, false);
+                RememberCADGrid(oForm);
+
+                _cadLoadedScope[oForm.UniqueID] = activeScope;
+
+                SetCADConsumptionGridEditableForColour(oForm);
+                oForm.Items.Item("BTNSAVE").Enabled = true;
+
+                Application.SBO_Application.StatusBar.SetText($"CAD consumption saved successfully. Total stored records: {finalRecords.Count}. Click SAP Add/Update to persist changes.", SAPbouiCOM.BoMessageTime.bmt_Short, SAPbouiCOM.BoStatusBarMessageType.smt_Success);
             }
             catch (Exception ex)
             {
-                Global.GFunc.ShowError($"CAD save error: {ex.Message}");
+                Global.GFunc.ShowError($"CAD Save Error: {ex.Message}");
             }
             finally
             {
-                if (oForm != null)
+                if (frozen && oForm != null)
                     oForm.Freeze(false);
             }
         }
@@ -485,9 +512,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 _cadLoadedScope[oForm.UniqueID] = "ALLColour";
 
                 SetCADConsumptionGridEditableForColour(oForm);
-
-                // Bulk SAVE will be enabled after Phase 08 implementation.
-                oForm.Items.Item("BTNSAVE").Enabled = false;
+                oForm.Items.Item("BTNSAVE").Enabled = true;
 
                 Application.SBO_Application.StatusBar.SetText("ALLColour CAD consumption loaded successfully.", SAPbouiCOM.BoMessageTime.bmt_Short, SAPbouiCOM.BoStatusBarMessageType.smt_Success);
             }
@@ -3079,6 +3104,185 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                    string.Equals(row["BSCLR"],colour,StringComparison.OrdinalIgnoreCase);
         }
 
+        private static string GetCADRecordKey(Dictionary<string, string> row)
+        {
+            string merchRef = row["MerchRef"].Trim();
+            string colour = row["BSCLR"].Trim();
+
+            if (IsAllCADColour(colour))
+                colour = "ALLColour";
+
+            return merchRef + "|" + colour;
+        }
+        private static void ValidateCADRowsForSave(SAPbouiCOM.Form oForm, List<Dictionary<string, string>> gridRows, string activeScope)
+        {
+            if (gridRows.Count == 0)
+                throw new InvalidOperationException("No CAD consumption records are loaded.");
+
+            SAPbouiCOM.Matrix merch = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXMRCON").Specific;
+
+            var expected = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+            var references = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var actual = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            bool isBulk = IsAllCADColour(activeScope);
+
+            for (int i = 1; i <= merch.RowCount; i++)
+            {
+                string itemCode = MatrixText(merch, "CLITMCOD", i);
+
+                if (string.IsNullOrWhiteSpace(itemCode))
+                    continue;
+
+                string merchRef = MatrixText(merch, "CLROWREF", i);
+
+                if (string.IsNullOrWhiteSpace(merchRef))
+                    throw new InvalidOperationException($"Missing Merchandise reference at row {i}.");
+
+                if (!references.Add(merchRef))
+                    throw new InvalidOperationException($"Duplicate Merchandise reference at row {i}.");
+
+                bool colourApplicable = IsMerchChecked(merch, i);
+
+                if (!isBulk && colourApplicable == IsNoCADColour(activeScope))
+                    continue;
+
+                string colour = isBulk ? (colourApplicable ? "ALLColour" : "NoColour") : activeScope;
+
+                var record = NewCADFromMerch(merch, i, colour);
+                expected.Add(GetCADRecordKey(record), record);
+            }
+
+            string[] merchandiseFields = { "UseType", "UseType Desc", "Position", "ItemCode", "Item Desc", "UoM" };
+            string[] numericMerchandiseFields = { "Shrinkage", "Cut WD Inch", "Cut WD CM" };
+
+            foreach (var row in gridRows)
+            {
+                if (string.IsNullOrWhiteSpace(row["MerchRef"]))
+                    throw new InvalidOperationException($"Missing Merchandise reference for item {row["ItemCode"]}.");
+
+                string key = GetCADRecordKey(row);
+
+                if (!actual.Add(key))
+                    throw new InvalidOperationException($"Duplicate CAD record for item {row["ItemCode"]} and colour {row["BSCLR"]}.");
+
+                if (!expected.TryGetValue(key, out var source))
+                    throw new InvalidOperationException("CAD data no longer matches Merchandise. Please review the Merchandise data.");
+
+                foreach (string field in merchandiseFields)
+                {
+                    if (!string.Equals(row[field], source[field], StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException($"Merchandise {field} has changed for item {row["ItemCode"]}.");
+                }
+
+                foreach (string field in numericMerchandiseFields)
+                {
+                    if (!decimal.TryParse(row[field], out decimal gridValue))
+                        throw new InvalidOperationException($"Invalid {field} for item {row["ItemCode"]}.");
+
+                    decimal sourceValue = 0;
+
+                    if (!string.IsNullOrWhiteSpace(source[field]) && !decimal.TryParse(source[field], out sourceValue))
+                        throw new InvalidOperationException($"Invalid Merchandise {field} for item {row["ItemCode"]}.");
+
+                    if (gridValue != sourceValue)
+                        throw new InvalidOperationException($"Merchandise {field} has changed for item {row["ItemCode"]}.");
+                }
+
+                if (!decimal.TryParse(row["Consumption"], out decimal consumption) || consumption < 0)
+                    throw new InvalidOperationException($"Invalid consumption for item {row["ItemCode"]}.");
+
+                if (!decimal.TryParse(row["Wastage"], out decimal wastage) || wastage < 0)
+                    throw new InvalidOperationException($"Invalid wastage for item {row["ItemCode"]}.");
+
+                row["Total Consumption"] = (consumption + (consumption * wastage / 100)).ToString("0.######");
+            }
+
+            if (!actual.SetEquals(expected.Keys))
+                throw new InvalidOperationException("CAD grid is incomplete or Merchandise items have changed. Please review the loaded data.");
+        }
+
+        private static List<Dictionary<string, string>> BuildBulkCADRecords(SAPbouiCOM.Form oForm, List<Dictionary<string, string>> gridRows)
+        {
+            SAPbouiCOM.Matrix colours = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXCDCLR").Specific;
+
+            var groups = ReadCADColours(colours);
+            var physicalColours = groups.Where(x => !IsAllCADColour(x) && !IsNoCADColour(x)).ToList();
+
+            if (physicalColours.Count == 0)
+                throw new InvalidOperationException("Please load available CAD colours first.");
+
+            var result = new List<Dictionary<string, string>>();
+
+            var allColourRows = gridRows.Where(x => IsAllCADColour(x["BSCLR"])).ToList();
+            var noColourRows = gridRows.Where(x => IsNoCADColour(x["BSCLR"])).ToList();
+
+            if (noColourRows.Count > 0 && !groups.Any(IsNoCADColour))
+                throw new InvalidOperationException("NoColour is missing. Please click Load Colour first.");
+
+            // Generate individual physical colour records.
+            foreach (string colour in physicalColours)
+            {
+                foreach (var row in allColourRows)
+                {
+                    var record = new Dictionary<string, string>(row);
+                    record["BSCLR"] = colour;
+                    result.Add(record);
+                }
+            }
+
+            // Store common ALLColour reference records.
+            foreach (var row in allColourRows)
+            {
+                var record = new Dictionary<string, string>(row);
+                record["BSCLR"] = "ALLColour";
+                result.Add(record);
+            }
+
+            // Store non-colour-applicable records only once.
+            foreach (var row in noColourRows)
+            {
+                var record = new Dictionary<string, string>(row);
+                record["BSCLR"] = "NoColour";
+                result.Add(record);
+            }
+
+            return result;
+        }
+        private static List<Dictionary<string, string>> BuildIndividualCADRecords(List<Dictionary<string, string>> existing, List<Dictionary<string, string>> gridRows, string activeScope)
+        {
+            var result = existing.Where(x => !string.Equals(x["BSCLR"], activeScope, StringComparison.OrdinalIgnoreCase)).ToList();
+
+            foreach (var row in gridRows)
+            {
+                var record = new Dictionary<string, string>(row);
+                record["BSCLR"] = activeScope;
+                result.Add(record);
+            }
+
+            return result;
+        }
+
+        private static void ValidateStoredCADRecords(List<Dictionary<string, string>> records)
+        {
+            var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var row in records)
+            {
+                if (string.IsNullOrWhiteSpace(row["ItemCode"]))
+                    throw new InvalidOperationException("Empty ItemCode found in CAD consumption.");
+
+                if (string.IsNullOrWhiteSpace(row["MerchRef"]))
+                    throw new InvalidOperationException($"Missing Merchandise reference for item {row["ItemCode"]}.");
+
+                if (string.IsNullOrWhiteSpace(row["BSCLR"]))
+                    throw new InvalidOperationException($"Missing colour for item {row["ItemCode"]}.");
+
+                if (!keys.Add(GetCADRecordKey(row)))
+                    throw new InvalidOperationException($"Duplicate CAD record found for item {row["ItemCode"]} and colour {row["BSCLR"]}.");
+            }
+        }
+
         private static List<Dictionary<string, string>> ReadStoredCAD(SAPbouiCOM.Form form)
         {
             SAPbouiCOM.DBDataSource db = form.DataSources.DBDataSources.Item("@FIL_DR_CADFABCN");
@@ -3221,12 +3425,13 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
             foreach (var row in saved)
             {
+                // ALLColour is a stored reference, not a physical colour.
+                if (IsAllCADColour(row["BSCLR"]))
+                    continue;
+
                 if (!allowed.Contains(row["BSCLR"]))
                 {
-                    Global.GFunc.ShowError(
-                        "An outdated CAD consumption colour exists. " +
-                        "Review CAD consumption before Update.");
-
+                    Global.GFunc.ShowError("An outdated CAD consumption colour exists. Review CAD consumption before Update.");
                     return false;
                 }
             }

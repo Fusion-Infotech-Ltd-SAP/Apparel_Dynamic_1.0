@@ -23,7 +23,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
         private SAPbouiCOM.EditText ETSTYLCD, ETYLDESC, ETSLNTRY, ETCUSTCD, ETCUSTNM, ETDRFTNO, ETDFNTRY, ETCADNO, ETCDNTRY, ETDOCNUM, ETDOCDAT, ETVERSON, ETODRQTY, ETOLRNCE, ETTLQTY, ETDOCTRY, ETREMRKS, ETLPRCST, ETTLCSEL;
 
-
+        
 
         private SAPbouiCOM.ComboBox CBSERIES;
 
@@ -40,7 +40,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
         public override void OnInitializeComponent()
         {
-            //              StaticText
+            //               StaticText
             this.STSTYLCD = ((SAPbouiCOM.StaticText)(this.GetItem("STSTYLCD").Specific));
             this.STYLDESC = ((SAPbouiCOM.StaticText)(this.GetItem("STYLDESC").Specific));
             this.STCUSTCD = ((SAPbouiCOM.StaticText)(this.GetItem("STCUSTCD").Specific));
@@ -60,7 +60,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             this.STLPRCST = ((SAPbouiCOM.StaticText)(this.GetItem("STLPRCST").Specific));
             this.STTLCSEL = ((SAPbouiCOM.StaticText)(this.GetItem("STTLCSEL").Specific));
             this.STAVGDTL = ((SAPbouiCOM.StaticText)(this.GetItem("STAVGDTL").Specific));
-            //              EditText
+            //               EditText
             this.ETSTYLCD = ((SAPbouiCOM.EditText)(this.GetItem("ETSTYLCD").Specific));
             this.ETSTYLCD.ChooseFromListAfter += new SAPbouiCOM._IEditTextEvents_ChooseFromListAfterEventHandler(this.ETSTYLCD_ChooseFromListAfter);
             this.ETYLDESC = ((SAPbouiCOM.EditText)(this.GetItem("ETYLDESC").Specific));
@@ -87,12 +87,12 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             this.ETLPRCST = ((SAPbouiCOM.EditText)(this.GetItem("ETLPRCST").Specific));
             this.ETTLCSEL = ((SAPbouiCOM.EditText)(this.GetItem("ETTLCSEL").Specific));
             this.CBSERIES = ((SAPbouiCOM.ComboBox)(this.GetItem("CBSERIES").Specific));
-            //               LinkedButton
+            //                LinkedButton
             this.LKSTYLCD = ((SAPbouiCOM.LinkedButton)(this.GetItem("LKSTYLCD").Specific));
             this.LKCUSTCD = ((SAPbouiCOM.LinkedButton)(this.GetItem("LKCUSTCD").Specific));
             this.LKCADNO = ((SAPbouiCOM.LinkedButton)(this.GetItem("LKCADNO").Specific));
             this.LKDRFTNO = ((SAPbouiCOM.LinkedButton)(this.GetItem("LKDRFTNO").Specific));
-            //              Folder
+            //               Folder
             this.TABFAB = ((SAPbouiCOM.Folder)(this.GetItem("TABFAB").Specific));
             this.TABTRMS = ((SAPbouiCOM.Folder)(this.GetItem("TABTRMS").Specific));
             this.TABOTCST = ((SAPbouiCOM.Folder)(this.GetItem("TABOTCST").Specific));
@@ -103,11 +103,13 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             this.TABVRSN = ((SAPbouiCOM.Folder)(this.GetItem("TABVRSN").Specific));
             this.TABTMFAB = ((SAPbouiCOM.Folder)(this.GetItem("TABTMFAB").Specific));
             this.TABTPTRM = ((SAPbouiCOM.Folder)(this.GetItem("TABTPTRM").Specific));
-            //              Matrix
+            //               Matrix
             this.MTXFOB = ((SAPbouiCOM.Matrix)(this.GetItem("MTXFOB").Specific));
             this.MTXCOLOR = ((SAPbouiCOM.Matrix)(this.GetItem("MTXCOLOR").Specific));
             this.MTXTMFAB = ((SAPbouiCOM.Matrix)(this.GetItem("MTXTMFAB").Specific));
             this.MTXTRMS = ((SAPbouiCOM.Matrix)(this.GetItem("MTXTRMS").Specific));
+            this.MTXTRMS.ChooseFromListAfter += new SAPbouiCOM._IMatrixEvents_ChooseFromListAfterEventHandler(this.MTXTRMS_ChooseFromListAfter);
+            this.MTXTRMS.ChooseFromListBefore += new SAPbouiCOM._IMatrixEvents_ChooseFromListBeforeEventHandler(this.MTXTRMS_ChooseFromListBefore);
             this.MTXOTCST = ((SAPbouiCOM.Matrix)(this.GetItem("MTXOTCST").Specific));
             this.MTXPRCST = ((SAPbouiCOM.Matrix)(this.GetItem("MTXPRCST").Specific));
             this.MTXPRCST.ValidateAfter += new SAPbouiCOM._IMatrixEvents_ValidateAfterEventHandler(this.MTXPRCST_ValidateAfter);
@@ -118,11 +120,11 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             this.MTXCOMSN.ChooseFromListAfter += new SAPbouiCOM._IMatrixEvents_ChooseFromListAfterEventHandler(this.MTXCOMSN_ChooseFromListAfter);
             this.MTXCOMSN.ChooseFromListBefore += new SAPbouiCOM._IMatrixEvents_ChooseFromListBeforeEventHandler(this.MTXCOMSN_ChooseFromListBefore);
             this.MTXTMTRM = ((SAPbouiCOM.Matrix)(this.GetItem("MTXTMTRM").Specific));
-            //              Grid
+            //               Grid
             this.GRDFAB = ((SAPbouiCOM.Grid)(this.GetItem("GRDFAB").Specific));
             this.GRDVRSN = ((SAPbouiCOM.Grid)(this.GetItem("GRDVRSN").Specific));
             this.GRDAVGDT = ((SAPbouiCOM.Grid)(this.GetItem("GRDAVGDT").Specific));
-            //              Button
+            //               Button
             this.ADDButton = ((SAPbouiCOM.Button)(this.GetItem("1").Specific));
             this.BTNCANCEL = ((SAPbouiCOM.Button)(this.GetItem("2").Specific));
             this.BTNLDFAB = ((SAPbouiCOM.Button)(this.GetItem("BTNLDFAB").Specific));
@@ -138,8 +140,6 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             this.DISPBTN.PressedAfter += new SAPbouiCOM._IButtonEvents_PressedAfterEventHandler(this.DISPBTN_PressedAfter);
             this.DELBTN = ((SAPbouiCOM.Button)(this.GetItem("DELBTN").Specific));
             this.DELBTN.PressedAfter += new SAPbouiCOM._IButtonEvents_PressedAfterEventHandler(this.DELBTN_PressedAfter);
-            
-           
             this.OnCustomInitialize();
 
         }
@@ -731,7 +731,172 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
         }
 
 
+        private void MTXTRMS_ChooseFromListAfter(object sboObject,SAPbouiCOM.SBOItemEventArg pVal)
+        {
+            SAPbouiCOM.Form oForm = null;
+            bool frozen = false;
 
+            try
+            {
+                if (pVal.Row <= 0)
+                    return;
+
+                oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
+                if (oForm.Mode == SAPbouiCOM.BoFormMode.fm_FIND_MODE)
+                    return;
+
+                SAPbouiCOM.ISBOChooseFromListEventArg cflArg =(SAPbouiCOM.ISBOChooseFromListEventArg)pVal;
+
+                SAPbouiCOM.DataTable dt = cflArg.SelectedObjects;
+
+                if (dt == null || dt.Rows.Count == 0)
+                    return;
+
+                SAPbouiCOM.Matrix oMatrix =(SAPbouiCOM.Matrix)oForm.Items.Item("MTXTRMS").Specific;
+
+                int row = pVal.Row;
+
+                if (row > oMatrix.RowCount)
+                    return;
+
+                oForm.Freeze(true);
+                frozen = true;
+
+                switch (pVal.ColUID)
+                {
+                    // Item Code and Item Description
+                    case "CLITMCOD":
+
+                        if (cflArg.ChooseFromListUID != "CFL_ITM")
+                            return;
+
+                        string itemCode =Convert.ToString(dt.GetValue("ItemCode", 0)).Trim();
+                        string itemName =Convert.ToString(dt.GetValue("ItemName", 0)).Trim();
+                        oMatrix.SetCellWithoutValidation(row, "CLITMCOD", itemCode);
+                        oMatrix.SetCellWithoutValidation(row, "CLITMNAM", itemName);
+
+                        break;
+
+                    // Unit of Measurement
+                    case "CLUOM":
+
+                        if (cflArg.ChooseFromListUID != "CFL_UOM")
+                            return;
+                        string uomCode = Convert.ToString(dt.GetValue("UomCode", 0)).Trim();
+                        oMatrix.SetCellWithoutValidation(row, "CLUOM", uomCode);
+                        break;
+
+                    // Position
+                    case "CLPOSTN":
+
+                        if (cflArg.ChooseFromListUID != "CFL_POS")
+                            return;
+
+                        string positionCode =Convert.ToString(dt.GetValue("Code", 0)).Trim();
+                        oMatrix.SetCellWithoutValidation( row, "CLPOSTN", positionCode);
+
+                        break;
+
+                    // Warehouse
+                    case "CLWHSCOD":
+
+                        if (cflArg.ChooseFromListUID != "CFL_OWHS")
+                            return;
+
+                        string whsCode =Convert.ToString(dt.GetValue("WhsCode", 0)).Trim();
+                        oMatrix.SetCellWithoutValidation(row, "CLWHSCOD", whsCode);
+
+                        break;
+
+                    // Routing Stage
+                    case "CLROUTE":
+
+                        if (cflArg.ChooseFromListUID != "CFL_ORST")
+                            return;
+                        string routeCode =Convert.ToString(dt.GetValue("Code", 0)).Trim();
+                        oMatrix.SetCellWithoutValidation(row, "CLROUTE", routeCode);
+
+                        break;
+
+                    default:
+                        return;
+                }
+
+                oMatrix.FlushToDataSource();
+
+                if (oForm.Mode == SAPbouiCOM.BoFormMode.fm_OK_MODE)
+                    oForm.Mode = SAPbouiCOM.BoFormMode.fm_UPDATE_MODE;
+            }
+            catch (Exception ex)
+            {
+                Global.GFunc.ShowError(
+                    $"Trims and Accessories CFL Selection Error: {ex.Message}");
+            }
+            finally
+            {
+                if (frozen && oForm != null)
+                    oForm.Freeze(false);
+            }
+        }
+
+        private void MTXTRMS_ChooseFromListBefore(object sboObject,SAPbouiCOM.SBOItemEventArg pVal,out bool BubbleEvent)
+        {
+            BubbleEvent = true;
+
+            try
+            {
+                if (pVal.Row <= 0)
+                    return;
+
+                SAPbouiCOM.Form oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
+                SAPbouiCOM.Matrix oMatrix =(SAPbouiCOM.Matrix)oForm.Items.Item("MTXTRMS").Specific;
+                SAPbouiCOM.ISBOChooseFromListEventArg cflArg =(SAPbouiCOM.ISBOChooseFromListEventArg)pVal;
+                string cflUID = cflArg.ChooseFromListUID;
+
+                // Item Code CFL Filter
+                if (cflUID == "CFL_ITM" && pVal.ColUID == "CLITMCOD")
+                {
+                    SAPbouiCOM.ComboBox oCombo =(SAPbouiCOM.ComboBox)oMatrix.Columns.Item("CLTYPE").Cells.Item(pVal.Row).Specific;
+
+                    string itemType = oCombo.Selected == null? "": oCombo.Selected.Value.Trim();
+
+                    if (string.IsNullOrWhiteSpace(itemType))
+                    {
+                        Global.GFunc.ShowError("Please select Item Type first.");
+
+                        BubbleEvent = false;
+                        return;
+                    }
+
+                    SAPbouiCOM.ChooseFromList oCFL =oForm.ChooseFromLists.Item(cflUID);
+                    SAPbouiCOM.Conditions oCons =new SAPbouiCOM.Conditions();
+                    SAPbouiCOM.Condition oCon = oCons.Add();
+                    oCon.Alias = "ItemType";
+                    oCon.Operation = SAPbouiCOM.BoConditionOperation.co_EQUAL;
+                    oCon.CondVal = itemType;
+                    oCFL.SetConditions(oCons);
+                }
+
+                // Position CFL Filter
+                else if (cflUID == "CFL_POS" && pVal.ColUID == "CLPOSTN")
+                {
+                    SAPbouiCOM.ChooseFromList oCFL =oForm.ChooseFromLists.Item(cflUID);
+                    SAPbouiCOM.Conditions oCons = new SAPbouiCOM.Conditions();
+                    SAPbouiCOM.Condition oCon = oCons.Add();
+                    oCon.Alias = "U_ACTIVE";
+                    oCon.Operation = SAPbouiCOM.BoConditionOperation.co_EQUAL;
+                    oCon.CondVal = "Y";
+
+                    oCFL.SetConditions(oCons);
+                }
+            }
+            catch (Exception ex)
+            {
+                Global.GFunc.ShowError($"Trims and Accessories CFL Filter Error: {ex.Message}");
+
+                BubbleEvent = false;
+            }
+        }
 
 
         //_________________________________________________________User Define Function___________________________________________________________________________________________________________________________

@@ -1092,6 +1092,13 @@ namespace Apparel_Dynamic_1._0
                             SAPbouiCOM.Matrix oMatrix = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXTRMS").Specific;
                             SAPbouiCOM.Column CLPRILST = oMatrix.Columns.Item("CLPRILST");
                             Global.GFunc.setMatrixComboBoxValue(CLPRILST, priceListQuery);
+
+
+                            // Load Item Groups for Trims
+                            string itemGroupQuery = @"SELECT ""ItmsGrpCod"", ""ItmsGrpNam"" FROM ""OITB"" ORDER BY ""ItmsGrpNam""";
+                            SAPbouiCOM.Column CLTYPE = MTXTRMS.Columns.Item("CLTYPE");
+                            Global.GFunc.setMatrixComboBoxValue(CLTYPE, itemGroupQuery);
+
                             MTXTRMS.AutoResizeColumns();
                         }
 

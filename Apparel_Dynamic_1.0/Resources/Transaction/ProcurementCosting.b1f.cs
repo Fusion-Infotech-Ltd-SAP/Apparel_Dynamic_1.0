@@ -6,6 +6,7 @@ using System.Text;
 using Apparel_Dynamic_1._0.Helper;
 using System.Globalization;
 
+
 namespace Apparel_Dynamic_1._0.Resources.Transaction
 {
     [FormAttribute("Apparel_Dynamic_1._0.Resources.Transaction.ProcurementCosting", "Resources/Transaction/ProcurementCosting.b1f")]
@@ -839,7 +840,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             }
         }
 
-        private void MTXTRMS_ChooseFromListBefore(object sboObject,SAPbouiCOM.SBOItemEventArg pVal,out bool BubbleEvent)
+        private void MTXTRMS_ChooseFromListBefore(object sboObject, SAPbouiCOM.SBOItemEventArg pVal, out bool BubbleEvent)
         {
             BubbleEvent = true;
 
@@ -849,16 +850,16 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                     return;
 
                 SAPbouiCOM.Form oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
-                SAPbouiCOM.Matrix oMatrix =(SAPbouiCOM.Matrix)oForm.Items.Item("MTXTRMS").Specific;
-                SAPbouiCOM.ISBOChooseFromListEventArg cflArg =(SAPbouiCOM.ISBOChooseFromListEventArg)pVal;
+                SAPbouiCOM.Matrix oMatrix = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXTRMS").Specific;
+                SAPbouiCOM.ISBOChooseFromListEventArg cflArg = (SAPbouiCOM.ISBOChooseFromListEventArg)pVal;
                 string cflUID = cflArg.ChooseFromListUID;
 
                 // Item Code CFL Filter
                 if (cflUID == "CFL_ITM" && pVal.ColUID == "CLITMCOD")
                 {
-                    SAPbouiCOM.ComboBox oCombo =(SAPbouiCOM.ComboBox)oMatrix.Columns.Item("CLTYPE").Cells.Item(pVal.Row).Specific;
+                    SAPbouiCOM.ComboBox oCombo = (SAPbouiCOM.ComboBox)oMatrix.Columns.Item("CLTYPE").Cells.Item(pVal.Row).Specific;
 
-                    string itemType = oCombo.Selected == null? "": oCombo.Selected.Value.Trim();
+                    string itemType = oCombo.Selected == null ? "" : oCombo.Selected.Value.Trim();
 
                     if (string.IsNullOrWhiteSpace(itemType))
                     {
@@ -868,8 +869,8 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                         return;
                     }
 
-                    SAPbouiCOM.ChooseFromList oCFL =oForm.ChooseFromLists.Item(cflUID);
-                    SAPbouiCOM.Conditions oCons =new SAPbouiCOM.Conditions();
+                    SAPbouiCOM.ChooseFromList oCFL = oForm.ChooseFromLists.Item(cflUID);
+                    SAPbouiCOM.Conditions oCons = new SAPbouiCOM.Conditions();
                     SAPbouiCOM.Condition oCon = oCons.Add();
                     oCon.Alias = "ItemType";
                     oCon.Operation = SAPbouiCOM.BoConditionOperation.co_EQUAL;
@@ -880,7 +881,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 // Position CFL Filter
                 else if (cflUID == "CFL_POS" && pVal.ColUID == "CLPOSTN")
                 {
-                    SAPbouiCOM.ChooseFromList oCFL =oForm.ChooseFromLists.Item(cflUID);
+                    SAPbouiCOM.ChooseFromList oCFL = oForm.ChooseFromLists.Item(cflUID);
                     SAPbouiCOM.Conditions oCons = new SAPbouiCOM.Conditions();
                     SAPbouiCOM.Condition oCon = oCons.Add();
                     oCon.Alias = "U_ACTIVE";
@@ -899,7 +900,11 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
         }
 
 
-        //_________________________________________________________User Define Function___________________________________________________________________________________________________________________________
+
+
+///        _________________________________________________________User Define Function___________________________________________________________________________________________________________________________
+
+
 
         private void CalculateMatrixTotal(SAPbouiCOM.Form oForm, string matrixUID, string columnUID, string totalFieldUID)
         {

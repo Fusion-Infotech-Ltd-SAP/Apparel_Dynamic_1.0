@@ -765,6 +765,22 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
                 switch (pVal.ColUID)
                 {
+                    // Item Type
+                    case "CLTYPE":
+
+                        if (cflArg.ChooseFromListUID != "CFL_TYPE")
+                            return;
+
+                        string selectedItemType = Convert.ToString(dt.GetValue("U_ITEMTYPE", 0)).Trim();
+
+                        if (string.IsNullOrWhiteSpace(selectedItemType))
+                        {
+                            Global.GFunc.ShowError("Selected Item Type is invalid.");
+                            return;
+                        }
+
+                        oMatrix.SetCellWithoutValidation( row, "CLTYPE", selectedItemType);
+                        break;
                     // Item Code and Item Description
                     case "CLITMCOD":
 
@@ -840,7 +856,66 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             }
         }
 
-        private void MTXTRMS_ChooseFromListBefore(object sboObject, SAPbouiCOM.SBOItemEventArg pVal, out bool BubbleEvent)
+        //private void MTXTRMS_ChooseFromListBefore(object sboObject, SAPbouiCOM.SBOItemEventArg pVal, out bool BubbleEvent)
+        //{
+        //    BubbleEvent = true;
+
+        //    try
+        //    {
+        //        if (pVal.Row <= 0)
+        //            return;
+
+        //        SAPbouiCOM.Form oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
+        //        SAPbouiCOM.Matrix oMatrix = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXTRMS").Specific;
+        //        SAPbouiCOM.ISBOChooseFromListEventArg cflArg = (SAPbouiCOM.ISBOChooseFromListEventArg)pVal;
+        //        string cflUID = cflArg.ChooseFromListUID;
+
+        //        // Item Code CFL Filter
+        //        if (cflUID == "CFL_ITM" && pVal.ColUID == "CLITMCOD")
+        //        {
+        //            SAPbouiCOM.ComboBox oCombo = (SAPbouiCOM.ComboBox)oMatrix.Columns.Item("CLTYPE").Cells.Item(pVal.Row).Specific;
+
+        //            string itemType = oCombo.Selected == null ? "" : oCombo.Selected.Value.Trim();
+
+        //            if (string.IsNullOrWhiteSpace(itemType))
+        //            {
+        //                Global.GFunc.ShowError("Please select Item Type first.");
+
+        //                BubbleEvent = false;
+        //                return;
+        //            }
+
+        //            SAPbouiCOM.ChooseFromList oCFL = oForm.ChooseFromLists.Item(cflUID);
+        //            SAPbouiCOM.Conditions oCons = new SAPbouiCOM.Conditions();
+        //            SAPbouiCOM.Condition oCon = oCons.Add();
+        //            oCon.Alias = "ItemType";
+        //            oCon.Operation = SAPbouiCOM.BoConditionOperation.co_EQUAL;
+        //            oCon.CondVal = itemType;
+        //            oCFL.SetConditions(oCons);
+        //        }
+
+        //        // Position CFL Filter
+        //        else if (cflUID == "CFL_POS" && pVal.ColUID == "CLPOSTN")
+        //        {
+        //            SAPbouiCOM.ChooseFromList oCFL = oForm.ChooseFromLists.Item(cflUID);
+        //            SAPbouiCOM.Conditions oCons = new SAPbouiCOM.Conditions();
+        //            SAPbouiCOM.Condition oCon = oCons.Add();
+        //            oCon.Alias = "U_ACTIVE";
+        //            oCon.Operation = SAPbouiCOM.BoConditionOperation.co_EQUAL;
+        //            oCon.CondVal = "Y";
+
+        //            oCFL.SetConditions(oCons);
+        //        }
+        //    }
+        //    catch (Exception ex)
+        //    {
+        //        Global.GFunc.ShowError($"Trims and Accessories CFL Filter Error: {ex.Message}");
+
+        //        BubbleEvent = false;
+        //    }
+        //}
+
+        private void MTXTRMS_ChooseFromListBefore(object sboObject,SAPbouiCOM.SBOItemEventArg pVal, out bool BubbleEvent)
         {
             BubbleEvent = true;
 
@@ -849,17 +924,29 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 if (pVal.Row <= 0)
                     return;
 
-                SAPbouiCOM.Form oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
-                SAPbouiCOM.Matrix oMatrix = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXTRMS").Specific;
-                SAPbouiCOM.ISBOChooseFromListEventArg cflArg = (SAPbouiCOM.ISBOChooseFromListEventArg)pVal;
+                SAPbouiCOM.Form oForm =Application.SBO_Application.Forms.Item(pVal.FormUID);
+
+                SAPbouiCOM.Matrix oMatrix =(SAPbouiCOM.Matrix)oForm.Items.Item("MTXTRMS").Specific;
+
+                if (pVal.Row > oMatrix.RowCount)
+                    return;
+
+                SAPbouiCOM.ISBOChooseFromListEventArg cflArg =(SAPbouiCOM.ISBOChooseFromListEventArg)pVal;
+
                 string cflUID = cflArg.ChooseFromListUID;
+                // Item Type CFL Filter
+                if (cflUID == "CFL_TYPE" && pVal.ColUID == "CLTYPE")
+                {
+                    BubbleEvent = FilterDistinctItemTypes(oForm);
+                }
+
 
                 // Item Code CFL Filter
-                if (cflUID == "CFL_ITM" && pVal.ColUID == "CLITMCOD")
+                else if (cflUID == "CFL_ITM" && pVal.ColUID == "CLITMCOD")
                 {
-                    SAPbouiCOM.ComboBox oCombo = (SAPbouiCOM.ComboBox)oMatrix.Columns.Item("CLTYPE").Cells.Item(pVal.Row).Specific;
-
-                    string itemType = oCombo.Selected == null ? "" : oCombo.Selected.Value.Trim();
+                    string itemType = ((SAPbouiCOM.EditText)oMatrix.Columns
+                        .Item("CLTYPE").Cells.Item(pVal.Row).Specific)
+                        .Value.Trim();
 
                     if (string.IsNullOrWhiteSpace(itemType))
                     {
@@ -869,21 +956,33 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                         return;
                     }
 
-                    SAPbouiCOM.ChooseFromList oCFL = oForm.ChooseFromLists.Item(cflUID);
-                    SAPbouiCOM.Conditions oCons = new SAPbouiCOM.Conditions();
+                    SAPbouiCOM.ChooseFromList oCFL =
+                        oForm.ChooseFromLists.Item(cflUID);
+
+                    SAPbouiCOM.Conditions oCons =
+                        new SAPbouiCOM.Conditions();
+
                     SAPbouiCOM.Condition oCon = oCons.Add();
-                    oCon.Alias = "ItemType";
+
+                    oCon.Alias = "U_ITEMTYPE";
                     oCon.Operation = SAPbouiCOM.BoConditionOperation.co_EQUAL;
                     oCon.CondVal = itemType;
+
                     oCFL.SetConditions(oCons);
                 }
+
 
                 // Position CFL Filter
                 else if (cflUID == "CFL_POS" && pVal.ColUID == "CLPOSTN")
                 {
-                    SAPbouiCOM.ChooseFromList oCFL = oForm.ChooseFromLists.Item(cflUID);
-                    SAPbouiCOM.Conditions oCons = new SAPbouiCOM.Conditions();
+                    SAPbouiCOM.ChooseFromList oCFL =
+                        oForm.ChooseFromLists.Item(cflUID);
+
+                    SAPbouiCOM.Conditions oCons =
+                        new SAPbouiCOM.Conditions();
+
                     SAPbouiCOM.Condition oCon = oCons.Add();
+
                     oCon.Alias = "U_ACTIVE";
                     oCon.Operation = SAPbouiCOM.BoConditionOperation.co_EQUAL;
                     oCon.CondVal = "Y";
@@ -893,18 +992,98 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             }
             catch (Exception ex)
             {
-                Global.GFunc.ShowError($"Trims and Accessories CFL Filter Error: {ex.Message}");
-
                 BubbleEvent = false;
+
+                Global.GFunc.ShowError(
+                    $"Trims and Accessories CFL Filter Error: {ex.Message}");
             }
         }
 
 
+        //        _________________________________________________________User Define Function___________________________________________________________________________________________________________________________
 
+        private bool FilterDistinctItemTypes(SAPbouiCOM.Form oForm)
+        {
+            SAPbobsCOM.Recordset oRS = null;
 
-///        _________________________________________________________User Define Function___________________________________________________________________________________________________________________________
+            try
+            {
+                string query = @"
+                        SELECT
+                            MIN(""ItemCode"") AS ""ItemCode"",
+                            ""U_ITEMTYPE""
+                        FROM ""OITM""
+                        WHERE IFNULL(TRIM(""U_ITEMTYPE""), '') <> ''
+                        GROUP BY ""U_ITEMTYPE""
+                        ORDER BY ""U_ITEMTYPE""";
 
+                oRS = (SAPbobsCOM.Recordset)Global.oComp.GetBusinessObject(
+                    SAPbobsCOM.BoObjectTypes.BoRecordset);
 
+                oRS.DoQuery(query);
+
+                if (oRS.RecordCount == 0)
+                {
+                    Global.GFunc.ShowError("No Item Types found in Item Master Data.");
+                    return false;
+                }
+
+                SAPbouiCOM.ChooseFromList oCFL =
+                    oForm.ChooseFromLists.Item("CFL_TYPE");
+
+                SAPbouiCOM.Conditions oCons =
+                    new SAPbouiCOM.Conditions();
+
+                SAPbouiCOM.Condition previousCondition = null;
+
+                while (!oRS.EoF)
+                {
+                    string itemCode = Convert.ToString(
+                        oRS.Fields.Item("ItemCode").Value).Trim();
+
+                    if (!string.IsNullOrWhiteSpace(itemCode))
+                    {
+                        if (previousCondition != null)
+                        {
+                            previousCondition.Relationship =
+                                SAPbouiCOM.BoConditionRelationship.cr_OR;
+                        }
+
+                        SAPbouiCOM.Condition oCon = oCons.Add();
+
+                        oCon.Alias = "ItemCode";
+                        oCon.Operation = SAPbouiCOM.BoConditionOperation.co_EQUAL;
+                        oCon.CondVal = itemCode;
+
+                        previousCondition = oCon;
+                    }
+
+                    oRS.MoveNext();
+                }
+
+                if (previousCondition == null)
+                {
+                    Global.GFunc.ShowError("No valid Item Types found.");
+                    return false;
+                }
+
+                oCFL.SetConditions(oCons);
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Global.GFunc.ShowError(
+                    $"Item Type CFL Filter Error: {ex.Message}");
+
+                return false;
+            }
+            finally
+            {
+                if (oRS != null)
+                    System.Runtime.InteropServices.Marshal.ReleaseComObject(oRS);
+            }
+        }
 
         private void CalculateMatrixTotal(SAPbouiCOM.Form oForm, string matrixUID, string columnUID, string totalFieldUID)
         {

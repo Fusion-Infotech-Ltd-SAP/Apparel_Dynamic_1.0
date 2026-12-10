@@ -782,16 +782,31 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                         oMatrix.SetCellWithoutValidation( row, "CLTYPE", selectedItemType);
                         break;
                     // Item Code and Item Description
+                    // Item Code and Item Description
                     case "CLITMCOD":
 
                         if (cflArg.ChooseFromListUID != "CFL_ITM")
                             return;
 
-                        string itemCode =Convert.ToString(dt.GetValue("ItemCode", 0)).Trim();
-                        string itemName =Convert.ToString(dt.GetValue("ItemName", 0)).Trim();
+                        string itemCode = Convert.ToString(dt.GetValue("ItemCode", 0)).Trim();
+                        string itemName = Convert.ToString(dt.GetValue("ItemName", 0)).Trim();
+
+                        // Get Current Version
+                        string version = ((SAPbouiCOM.EditText)oForm.Items.Item("ETVERSON").Specific).Value.Trim();
+
+                        // Assign Selected Values
                         oMatrix.SetCellWithoutValidation(row, "CLITMCOD", itemCode);
                         oMatrix.SetCellWithoutValidation(row, "CLITMNAM", itemName);
+                        oMatrix.SetCellWithoutValidation(row, "CLVERSN", version);
 
+                        // Synchronize Matrix Data
+                        oMatrix.FlushToDataSource();
+
+                        // Create New Line
+                        if (row == oMatrix.VisualRowCount)
+                        {
+                            Global.GFunc.AddLineIfLastRowHasValue(oForm,"MTXTRMS","@FIL_DR_PCSTA","U_ITEMCODE");
+                        }
                         break;
 
                     // Unit of Measurement

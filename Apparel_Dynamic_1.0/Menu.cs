@@ -44,6 +44,7 @@ namespace Apparel_Dynamic_1._0
                 CreateMainMenu("APP_STP", "APP_STP_LEADTIME", "Lead Time", 16, 1, false);
                 CreateMainMenu("APP_STP", "APP_STP_PARAMSTR", "Parameter Master", 17, 1, false);
                 CreateMainMenu("APP_STP", "APP_STP_INCOTRMS", "Inco Terms", 18, 1, false);
+                CreateMainMenu("APP_STP", "APP_STP_CSTEMNT", "Cost Element", 19, 1, false);
 
 
                 //Apparel ->  Master
@@ -400,6 +401,20 @@ namespace Apparel_Dynamic_1._0
                         return;
                     }
                     IncoTerms activeForm = new IncoTerms();
+                    activeForm.Show();
+                }
+                //Cost Element
+                else if (pVal.BeforeAction && pVal.MenuUID == "APP_STP_CSTEMNT")
+                {
+                    string formUID = "FIL_FRM_CSTEMNT";
+                    if (IsFormOpen(formUID))
+                    {
+                        Global.G_UI_Application.Forms.Item(formUID).Select();
+                        Global.G_UI_Application.StatusBar.SetText("Form already opened once.",
+                            SAPbouiCOM.BoMessageTime.bmt_Short, SAPbouiCOM.BoStatusBarMessageType.smt_Warning);
+                        return;
+                    }
+                    CostElement activeForm = new CostElement();
                     activeForm.Show();
                 }
 
@@ -1003,6 +1018,99 @@ namespace Apparel_Dynamic_1._0
                     }
                 }
 
+                // Procurement Costing 
+                else if (pVal.BeforeAction && pVal.MenuUID == "APP_TRN_MRD_CST")
+                {
+                    string formUID = "FIL_FRM_PRECSTING";
+
+                    if (IsFormOpen(formUID))
+                    {
+                        Global.G_UI_Application.Forms.Item(formUID).Select();
+                        Global.G_UI_Application.StatusBar.SetText(
+                            "Form is already open.",
+                            SAPbouiCOM.BoMessageTime.bmt_Short,
+                            SAPbouiCOM.BoStatusBarMessageType.smt_Warning);
+
+                        return;
+                    }
+
+                    SAPbouiCOM.Form oForm = null;
+
+                    try
+                    {
+                        ProcurementCosting activeForm = new ProcurementCosting();
+                        activeForm.Show();
+
+                        oForm = Application.SBO_Application.Forms.Item(formUID);
+
+                        SAPbouiCOM.Matrix MTXFOB = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXFOB").Specific;
+                        SAPbouiCOM.Matrix MTXCOLOR = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXCOLOR").Specific;
+                        SAPbouiCOM.Matrix MTXTRMS = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXTRMS").Specific;
+                        SAPbouiCOM.Matrix MTXOTCST = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXOTCST").Specific;
+                        SAPbouiCOM.Matrix MTXPRCST = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXPRCST").Specific;
+                        SAPbouiCOM.Matrix MTXCSTEL = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXCSTEL").Specific;
+                        SAPbouiCOM.Matrix MTXCOMSN = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXCOMSN").Specific;
+                        SAPbouiCOM.Matrix MTXSUMRY = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXSUMRY").Specific;
+                        SAPbouiCOM.Matrix MTXATTCH = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXATTCH").Specific;
+                        SAPbouiCOM.Grid GRDFAB = (SAPbouiCOM.Grid)oForm.Items.Item("GRDFAB").Specific;
+
+                        MTXFOB.AutoResizeColumns();
+                        MTXCOLOR.AutoResizeColumns();
+                        //MTXTRMS.AutoResizeColumns();
+                        MTXOTCST.AutoResizeColumns();
+                        MTXPRCST.AutoResizeColumns();
+                        MTXCSTEL.AutoResizeColumns();
+                        MTXCOMSN.AutoResizeColumns();
+                        MTXSUMRY.AutoResizeColumns();
+                        MTXATTCH.AutoResizeColumns();
+                        
+                        GRDFAB.AutoResizeColumns();
+
+                        // Series Initialization
+                        if (oForm.Mode == SAPbouiCOM.BoFormMode.fm_ADD_MODE)
+                        {
+                            Global.GFunc.SetItemsEnabled(oForm, false, "ETDOCNUM");
+                            Global.GFunc.SetItemsEnabled(oForm, true, "CBSERIES", "ETDOCDAT");
+
+                            string today = DateTime.Now.ToString("yyyyMMdd");
+                            SAPbouiCOM.DBDataSource oDBH = oForm.DataSources.DBDataSources.Item("@FIL_DH_OPCS");
+                            oDBH.SetValue("U_DOCDATE", 0, today);
+                            ((SAPbouiCOM.EditText)oForm.Items.Item("ETDOCDAT").Specific).Value = today;
+                            UpdateSeriesAndDocNumByDate(oForm, oDBH, today, "FIL_D_OPCS");
+
+                            //Version
+                            ((SAPbouiCOM.EditText)oForm.Items.Item("ETVERSON").Specific).Value = "1";
+
+                            Global.GFunc.AddLineIfLastRowHasValue(oForm, "MTXFOB", "@FIL_DR_PCSFOB", "U_FOB");
+                            Global.GFunc.AddLineIfLastRowHasValue(oForm, "MTXTRMS", "@FIL_DR_PCSTA", "U_ITEMCODE");
+                            Global.GFunc.AddLineIfLastRowHasValue(oForm, "MTXCOMSN", "@FIL_DR_PCSCOMSN", "U_CARDCODE");
+                            Global.GFunc.AddLineIfLastRowHasValue(oForm, "MTXATTCH", "@FIL_DR_PCSATCH", "U_ATCHMENT");
+
+
+                            // Load Price List for Trims
+                            string priceListQuery = @"SELECT ""ListNum"", ""ListName"" FROM OPLN ORDER BY ""ListNum""";
+                            SAPbouiCOM.Matrix oMatrix = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXTRMS").Specific;
+                            SAPbouiCOM.Column CLPRILST = oMatrix.Columns.Item("CLPRILST");
+                            Global.GFunc.setMatrixComboBoxValue(CLPRILST, priceListQuery);
+
+
+                            //// Load Item Groups for Trims
+                            //string itemGroupQuery = @"SELECT ""ItmsGrpCod"", ""ItmsGrpNam"" FROM ""OITB"" ORDER BY ""ItmsGrpNam""";
+                            //SAPbouiCOM.Column CLTYPE = MTXTRMS.Columns.Item("CLTYPE");
+                            //Global.GFunc.setMatrixComboBoxValue(CLTYPE, itemGroupQuery);
+
+                            MTXTRMS.AutoResizeColumns();
+                        }
+
+
+                    }
+                    catch (Exception ex)
+                    {
+                        Application.SBO_Application.MessageBox("Procurement Costing Error:\n" + ex.ToString());
+                    }
+                }
+
+
                 //___________________________________________________________Standard______________________________________________
                 //ADD
                 else if (!pVal.BeforeAction && pVal.MenuUID == "1282")
@@ -1417,12 +1525,13 @@ namespace Apparel_Dynamic_1._0
                                     GRDCDCON.AutoResizeColumns();
 
                                     EnsureLine(oForm, "MTXMRCON", "@FIL_DR_CADMFAB");
+                                    
 
                                     // Series Initialization
                                     if (oForm.Mode == SAPbouiCOM.BoFormMode.fm_ADD_MODE)
                                     {
                                         Global.GFunc.SetItemsEnabled(oForm, false, "ETDOCNUM", "ETSTYLDS", "ETMERCNM");
-                                        Global.GFunc.SetItemsEnabled(oForm, true, "CBSERIES", "ETDOCDAT");
+                                        Global.GFunc.SetItemsEnabled(oForm, true, "CBSERIES", "ETDOCDAT", "ETDRFTNO", "ETSTYLCD");
 
                                         string today = DateTime.Now.ToString("yyyyMMdd");
                                         SAPbouiCOM.DBDataSource oDBH = oForm.DataSources.DBDataSources.Item("@FIL_DH_CADFABCN");
@@ -1433,6 +1542,14 @@ namespace Apparel_Dynamic_1._0
 
                                         ((SAPbouiCOM.EditText)oForm.Items.Item("ETSLCLR").Specific).Value = "";
                                         ((SAPbouiCOM.EditText)oForm.Items.Item("ETCDCLR").Specific).Value = "";
+
+                                        Global.GFunc.ReEnableChooseFromList(oForm, "ETSTYLCD", "CFL_STYL", "U_STYLECODE");
+                                        Global.GFunc.ReEnableChooseFromList(oForm, "ETDRFTNO", "CFL_DO", "DocNum");
+                                        Global.GFunc.ReEnableChooseFromList(oForm, "ETMERHN", "CFL_MER", "empID");
+
+                                        //CAD.ApplyCADAddMode(oForm);
+                                        //CAD.SetCADConsumptionGridEditableForColour(oForm);
+                                        CAD.ApplyCADAddMode(oForm);
                                     }
 
                                 }
@@ -1454,6 +1571,11 @@ namespace Apparel_Dynamic_1._0
                                 break;
                             }
                         case "FIL_FRM_PARAMSTR":
+                            {
+                                Global.GFunc.SetItemsEnabled(oForm, true, "ETCODE");
+                                break;
+                            }
+                        case "FIL_FRM_CSTEMNT":
                             {
                                 Global.GFunc.SetItemsEnabled(oForm, true, "ETCODE");
                                 break;
@@ -1683,7 +1805,7 @@ namespace Apparel_Dynamic_1._0
                             }
                         case "FIL_FRM_CAD":
                             {
-                                Global.GFunc.SetItemsEnabled(oForm, true, "ETDOCNUM", "ETDOCDAT", "ETMERCNM", "ETSTYLDS");
+                                Global.GFunc.SetItemsEnabled(oForm, true, "ETDOCNUM", "ETDOCDAT", "ETMERCNM", "ETSTYLDS", "ETSTYLCD", "ETDRFTNO", "ETDONTRY");
                                 Global.GFunc.SetItemsEnabled(oForm, false, "CBSERIES");
                                 ((SAPbouiCOM.EditText)oForm.Items.Item("ETSLCLR").Specific).Value = "";
                                 ((SAPbouiCOM.EditText)oForm.Items.Item("ETCDCLR").Specific).Value = "";
@@ -1700,6 +1822,11 @@ namespace Apparel_Dynamic_1._0
                                 break;
                             }
                         case "FIL_FRM_INCOTRMS":
+                            {
+                                Global.GFunc.SetItemsEnabled(oForm, true, "ETCODE");
+                                break;
+                            }
+                        case "FIL_FRM_CSTEMNT":
                             {
                                 Global.GFunc.SetItemsEnabled(oForm, true, "ETCODE");
                                 break;
@@ -2058,27 +2185,43 @@ namespace Apparel_Dynamic_1._0
 
                                 break;
                             }
+                        //case "FIL_FRM_CAD":
+                        //    {
+                        //        try
+                        //        {
+                        //            SAPbouiCOM.Matrix MTXMRCON =(SAPbouiCOM.Matrix)oForm.Items.Item("MTXMRCON").Specific;
+                        //            int selectedRow =MTXMRCON.GetNextSelectedRow(0,SAPbouiCOM.BoOrderType.ot_RowOrder);
+
+                        //            if (selectedRow <= 0)
+                        //                break;
+
+                        //            _cadDeletedItemCode =((SAPbouiCOM.EditText)MTXMRCON.Columns.Item("CLITMCOD").Cells.Item(selectedRow).Specific).Value.Trim();
+                        //            _cadDeletedPosition =((SAPbouiCOM.EditText)MTXMRCON.Columns.Item("CLPOS").Cells.Item(selectedRow).Specific).Value.Trim();
+                        //            _cadDeleteRowPending = true;
+                        //        }
+                        //        catch (Exception ex)
+                        //        {
+                        //            _cadDeleteRowPending = false;
+                        //            Global.GFunc.ShowError( "CAD Delete Row Error: " + ex.Message);
+                        //        }
+
+                        //        break;
+                        //    }
+
                         case "FIL_FRM_CAD":
                             {
+                                BubbleEvent = false;
+
                                 try
                                 {
-                                    SAPbouiCOM.Matrix MTXMRCON =(SAPbouiCOM.Matrix)oForm.Items.Item("MTXMRCON").Specific;
-                                    int selectedRow =MTXMRCON.GetNextSelectedRow(0,SAPbouiCOM.BoOrderType.ot_RowOrder);
-
-                                    if (selectedRow <= 0)
-                                        break;
-
-                                    _cadDeletedItemCode =((SAPbouiCOM.EditText)MTXMRCON.Columns.Item("CLITMCOD").Cells.Item(selectedRow).Specific).Value.Trim();
-                                    _cadDeletedPosition =((SAPbouiCOM.EditText)MTXMRCON.Columns.Item("CLPOS").Cells.Item(selectedRow).Specific).Value.Trim();
-                                    _cadDeleteRowPending = true;
+                                    Apparel_Dynamic_1._0.Resources.Transaction.CAD.DeleteCADSelectedRow(oForm);
                                 }
                                 catch (Exception ex)
                                 {
-                                    _cadDeleteRowPending = false;
-                                    Global.GFunc.ShowError( "CAD Delete Row Error: " + ex.Message);
+                                    Global.GFunc.ShowError($"CAD Delete Row Error: {ex.Message}");
                                 }
 
-                                break;
+                                return;
                             }
                     }
                 }
@@ -2264,88 +2407,88 @@ namespace Apparel_Dynamic_1._0
 
                                     break;
                                 }
-                            case "FIL_FRM_CAD":
-                                {
-                                    try
-                                    {
-                                        if (!_cadDeleteRowPending)
-                                            break;
+                            //case "FIL_FRM_CAD":
+                            //    {
+                            //        //try
+                            //        //{
+                            //        //    if (!_cadDeleteRowPending)
+                            //        //        break;
 
-                                        oForm.Freeze(true);
+                            //        //    oForm.Freeze(true);
 
-                                        SAPbouiCOM.Matrix MTXMRCON = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXMRCON").Specific;
-                                        SAPbouiCOM.Matrix MTXCDCON = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXCDCON").Specific;
+                            //        //    SAPbouiCOM.Matrix MTXMRCON = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXMRCON").Specific;
+                            //        //    SAPbouiCOM.Matrix MTXCDCON = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXCDCON").Specific;
 
-                                        SAPbouiCOM.DBDataSource dbMRCON = oForm.DataSources.DBDataSources.Item("@FIL_DR_CADMFAB");
-                                        SAPbouiCOM.DBDataSource dbCDCON = oForm.DataSources.DBDataSources.Item("@FIL_DR_CADFABCN");
+                            //        //    SAPbouiCOM.DBDataSource dbMRCON = oForm.DataSources.DBDataSources.Item("@FIL_DR_CADMFAB");
+                            //        //    SAPbouiCOM.DBDataSource dbCDCON = oForm.DataSources.DBDataSources.Item("@FIL_DR_CADFABCN");
 
-                                        // ==========================================
-                                        // MTXMRCON
-                                        // SAP already deleted selected row
-                                        // ==========================================
-                                        MTXMRCON.FlushToDataSource();
+                            //        //    // ==========================================
+                            //        //    // MTXMRCON
+                            //        //    // SAP already deleted selected row
+                            //        //    // ==========================================
+                            //        //    MTXMRCON.FlushToDataSource();
 
-                                        for (int i = 0; i < dbMRCON.Size; i++)
-                                        {
-                                            dbMRCON.SetValue("LineId", i, (i + 1).ToString());
-                                        }
+                            //        //    for (int i = 0; i < dbMRCON.Size; i++)
+                            //        //    {
+                            //        //        dbMRCON.SetValue("LineId", i, (i + 1).ToString());
+                            //        //    }
 
-                                        MTXMRCON.LoadFromDataSource();
+                            //        //    MTXMRCON.LoadFromDataSource();
 
-                                        // ==========================================
-                                        // Delete matching rows from MTXCDCON
-                                        // Item Code + Position
-                                        // ==========================================
-                                        MTXCDCON.FlushToDataSource();
+                            //        //    // ==========================================
+                            //        //    // Delete matching rows from MTXCDCON
+                            //        //    // Item Code + Position
+                            //        //    // ==========================================
+                            //        //    MTXCDCON.FlushToDataSource();
 
-                                        for (int i = dbCDCON.Size - 1; i >= 0; i--)
-                                        {
-                                            string itemCode = dbCDCON.GetValue("U_ITEMCODE", i).Trim();
-                                            string position = dbCDCON.GetValue("U_POSITION", i).Trim();
+                            //        //    for (int i = dbCDCON.Size - 1; i >= 0; i--)
+                            //        //    {
+                            //        //        string itemCode = dbCDCON.GetValue("U_ITEMCODE", i).Trim();
+                            //        //        string position = dbCDCON.GetValue("U_POSITION", i).Trim();
 
-                                            if (itemCode == _cadDeletedItemCode && position == _cadDeletedPosition)
-                                            {
-                                                dbCDCON.RemoveRecord(i);
-                                            }
-                                        }
+                            //        //        if (itemCode == _cadDeletedItemCode && position == _cadDeletedPosition)
+                            //        //        {
+                            //        //            dbCDCON.RemoveRecord(i);
+                            //        //        }
+                            //        //    }
 
-                                        // ==========================================
-                                        // Re-arrange MTXCDCON LineId
-                                        // ==========================================
-                                        for (int i = 0; i < dbCDCON.Size; i++)
-                                        {
-                                            dbCDCON.SetValue("LineId", i, (i + 1).ToString());
-                                        }
+                            //        //    // ==========================================
+                            //        //    // Re-arrange MTXCDCON LineId
+                            //        //    // ==========================================
+                            //        //    for (int i = 0; i < dbCDCON.Size; i++)
+                            //        //    {
+                            //        //        dbCDCON.SetValue("LineId", i, (i + 1).ToString());
+                            //        //    }
 
-                                        MTXCDCON.LoadFromDataSource();
+                            //        //    MTXCDCON.LoadFromDataSource();
 
-                                        SAPbouiCOM.Grid GRDCDCON = (SAPbouiCOM.Grid)oForm.Items.Item("GRDCDCON").Specific;
-                                        for (int i = GRDCDCON.DataTable.Rows.Count - 1; i >= 0; i--)
-                                        {
-                                            GRDCDCON.DataTable.Rows.Remove(i);
-                                        }
+                            //        //    SAPbouiCOM.Grid GRDCDCON = (SAPbouiCOM.Grid)oForm.Items.Item("GRDCDCON").Specific;
+                            //        //    for (int i = GRDCDCON.DataTable.Rows.Count - 1; i >= 0; i--)
+                            //        //    {
+                            //        //        GRDCDCON.DataTable.Rows.Remove(i);
+                            //        //    }
 
-                                        // Form must know there are unsaved changes
-                                        if (oForm.Mode == SAPbouiCOM.BoFormMode.fm_OK_MODE)
-                                        {
-                                            oForm.Mode = SAPbouiCOM.BoFormMode.fm_UPDATE_MODE;
-                                        }
+                            //        //    // Form must know there are unsaved changes
+                            //        //    if (oForm.Mode == SAPbouiCOM.BoFormMode.fm_OK_MODE)
+                            //        //    {
+                            //        //        oForm.Mode = SAPbouiCOM.BoFormMode.fm_UPDATE_MODE;
+                            //        //    }
 
-                                        _cadDeletedItemCode = "";
-                                        _cadDeletedPosition = "";
-                                        _cadDeleteRowPending = false;
-                                    }
-                                    catch (Exception ex)
-                                    {
-                                        Global.GFunc.ShowError("CAD Related Consumption Delete Error: " + ex.Message);
-                                    }
-                                    finally
-                                    {
-                                        oForm.Freeze(false);
-                                    }
+                            //        //    _cadDeletedItemCode = "";
+                            //        //    _cadDeletedPosition = "";
+                            //        //    _cadDeleteRowPending = false;
+                            //        //}
+                            //        //catch (Exception ex)
+                            //        //{
+                            //        //    Global.GFunc.ShowError("CAD Related Consumption Delete Error: " + ex.Message);
+                            //        //}
+                            //        //finally
+                            //        //{
+                            //        //    oForm.Freeze(false);
+                            //        //}
 
-                                    break;
-                                }
+                            //        break;
+                            //    }
 
                             case "FIL_FRM_EXPLC":
                                 {
@@ -2390,6 +2533,7 @@ namespace Apparel_Dynamic_1._0
                                         }
 
                                         ((SAPbouiCOM.EditText)oForm.Items.Item("ETLCVAL").Specific).Value = totalLCValue.ToString("0.00");
+                                        ((SAPbouiCOM.EditText)oForm.Items.Item("ETPIVLUE").Specific).Value = totalLCValue.ToString("0.00");
 
                                         string b2bPerStr = ((SAPbouiCOM.EditText)oForm.Items.Item("ETB2BPER").Specific).Value.Trim();
                                         decimal.TryParse(b2bPerStr, out decimal b2bPercent);
@@ -2836,8 +2980,8 @@ namespace Apparel_Dynamic_1._0
         }
 
 
+      
 
-        
 
 
         private void LoadUserBranches(SAPbouiCOM.Form oForm, string comboId)

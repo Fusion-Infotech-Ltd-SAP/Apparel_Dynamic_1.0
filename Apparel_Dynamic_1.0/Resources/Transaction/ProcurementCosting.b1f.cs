@@ -18,13 +18,9 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
 
 
-        private SAPbouiCOM.StaticText STSTYLCD, STYLDESC, STCUSTCD, STCUSTNM, STDRFTNO, STCADNO, STDOCNUM, STDOCDAT, STVERSON, STODRQTY, STOLRNCE, STTLQTY, STFOB, STREMRKS, STCOLOR, STCONTNT, STLPRCST, STTLCSEL;
-
-       
+        private SAPbouiCOM.StaticText STSTYLCD, STYLDESC, STCUSTCD, STCUSTNM, STDRFTNO, STCADNO, STDOCNUM, STDOCDAT, STVERSON, STODRQTY, STOLRNCE, STTLQTY, STFOB, STREMRKS, STCOLOR, STCONTNT, STLPRCST, STTLCSEL;    
 
         private SAPbouiCOM.EditText ETSTYLCD, ETYLDESC, ETSLNTRY, ETCUSTCD, ETCUSTNM, ETDRFTNO, ETDFNTRY, ETCADNO, ETCDNTRY, ETDOCNUM, ETDOCDAT, ETVERSON, ETODRQTY, ETOLRNCE, ETTLQTY, ETDOCTRY, ETREMRKS, ETLPRCST, ETTLCSEL;
-
-        
 
         private SAPbouiCOM.ComboBox CBSERIES;
 
@@ -37,6 +33,9 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
         private SAPbouiCOM.Grid GRDFAB, GRDVRSN, GRDAVGDT;
 
         private SAPbouiCOM.Button ADDButton, BTNCANCEL, BTNLDFAB, BTNLDCEL, BTNSAVE, BTVRSN, BRWSBTN, DISPBTN, DELBTN;
+
+        private bool _isUpdatingTrims = false;
+        private const string ManualPriceList = "-1";
 
 
         public override void OnInitializeComponent()
@@ -81,7 +80,8 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             this.ETVERSON = ((SAPbouiCOM.EditText)(this.GetItem("ETVERSON").Specific));
             this.ETODRQTY = ((SAPbouiCOM.EditText)(this.GetItem("ETODRQTY").Specific));
             this.ETOLRNCE = ((SAPbouiCOM.EditText)(this.GetItem("ETOLRNCE").Specific));
-            this.ETOLRNCE.LostFocusAfter += new SAPbouiCOM._IEditTextEvents_LostFocusAfterEventHandler(this.ETOLRNCE_LostFocusAfter);
+            this.ETOLRNCE.ValidateBefore += new SAPbouiCOM._IEditTextEvents_ValidateBeforeEventHandler(this.ETOLRNCE_ValidateBefore);
+            this.ETOLRNCE.ValidateAfter += new SAPbouiCOM._IEditTextEvents_ValidateAfterEventHandler(this.ETOLRNCE_ValidateAfter);
             this.ETTLQTY = ((SAPbouiCOM.EditText)(this.GetItem("ETTLQTY").Specific));
             this.ETDOCTRY = ((SAPbouiCOM.EditText)(this.GetItem("ETDOCTRY").Specific));
             this.ETREMRKS = ((SAPbouiCOM.EditText)(this.GetItem("ETREMRKS").Specific));
@@ -111,6 +111,9 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             this.MTXTRMS = ((SAPbouiCOM.Matrix)(this.GetItem("MTXTRMS").Specific));
             this.MTXTRMS.ChooseFromListAfter += new SAPbouiCOM._IMatrixEvents_ChooseFromListAfterEventHandler(this.MTXTRMS_ChooseFromListAfter);
             this.MTXTRMS.ChooseFromListBefore += new SAPbouiCOM._IMatrixEvents_ChooseFromListBeforeEventHandler(this.MTXTRMS_ChooseFromListBefore);
+            this.MTXTRMS.ComboSelectAfter += new SAPbouiCOM._IMatrixEvents_ComboSelectAfterEventHandler(this.MTXTRMS_ComboSelectAfter);
+            this.MTXTRMS.ValidateBefore += new SAPbouiCOM._IMatrixEvents_ValidateBeforeEventHandler(this.MTXTRMS_ValidateBefore);
+            this.MTXTRMS.ValidateAfter += new SAPbouiCOM._IMatrixEvents_ValidateAfterEventHandler(this.MTXTRMS_ValidateAfter);
             this.MTXOTCST = ((SAPbouiCOM.Matrix)(this.GetItem("MTXOTCST").Specific));
             this.MTXPRCST = ((SAPbouiCOM.Matrix)(this.GetItem("MTXPRCST").Specific));
             this.MTXPRCST.ValidateAfter += new SAPbouiCOM._IMatrixEvents_ValidateAfterEventHandler(this.MTXPRCST_ValidateAfter);
@@ -172,6 +175,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 frozen = true;
 
                 RefreshOtherCostMatrixEditability(oForm);
+                RefreshTrimsMatrixEditability(oForm);
             }
             catch (Exception ex)
             {
@@ -205,25 +209,119 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             CalculateMatrixTotal(oForm, "MTXPRCST", "CLCOST", "ETLPRCST");
         }
 
+        private void ETOLRNCE_ValidateBefore(object sboObject, SAPbouiCOM.SBOItemEventArg pVal, out bool BubbleEvent)
+        {
+            BubbleEvent = true;
 
+            try
+            {
+                SAPbouiCOM.Form oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
 
+                if (!CanModifyTrims(oForm))
+                    return;
+
+                string value = ETOLRNCE.Value.Trim();
+
+                if (string.IsNullOrWhiteSpace(value))
+                    return;
+
+                if (!decimal.TryParse(value, NumberStyles.Number, CultureInfo.CurrentCulture, out decimal tolerance) || tolerance < 0)
+                {
+                    Global.GFunc.ShowError("Please enter a valid non-negative tolerance percentage.");
+                    BubbleEvent = false;
+                }
+            }
+            catch (Exception ex)
+            {
+                Global.GFunc.ShowError($"Tolerance Validation Error: {ex.Message}");
+                BubbleEvent = false;
+            }
+        }
+
+        private void ETOLRNCE_ValidateAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
+        {
+            if (_isUpdatingTrims || !pVal.ActionSuccess || !pVal.ItemChanged)
+                return;
+
+            SAPbouiCOM.Form oForm = null;
+            bool frozen = false;
+
+            try
+            {
+                oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
+
+                if (!CanModifyTrims(oForm))
+                    return;
+
+                _isUpdatingTrims = true;
+
+                oForm.Freeze(true);
+                frozen = true;
+
+                // Calculate Header Total Quantity
+                CalculateHeaderTotalQuantity(oForm);
+
+                // Recalculate All Trims Rows
+                RecalculateAllTrimsRows(oForm);
+
+                SetTrimsUpdateMode(oForm);
+
+                oForm.Freeze(false);
+                frozen = false;
+
+                // Refresh Production Costing
+                if (!string.IsNullOrWhiteSpace(ETSTYLCD.Value) && !string.IsNullOrWhiteSpace(ETDRFTNO.Value))
+                {
+                    decimal totalQty = decimal.Parse(ETTLQTY.Value, CultureInfo.CurrentCulture);
+
+                    if (totalQty > 0)
+                        LoadProcessCosting(oForm);
+                }
+            }
+            catch (Exception ex)
+            {
+                Global.GFunc.ShowError($"Tolerance Quantity Calculation Error: {ex.Message}");
+            }
+            finally
+            {
+                if (frozen && oForm != null)
+                    oForm.Freeze(false);
+
+                _isUpdatingTrims = false;
+            }
+        }
         //________________________________________________________Lost Focus________________________________________________________
         private void ETOLRNCE_LostFocusAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
         {
+            if (_isUpdatingTrims || !pVal.ItemChanged)
+                return;
+
+            SAPbouiCOM.Form oForm = null;
+            bool frozen = false;
+
             try
             {
-                SAPbouiCOM.Form  oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
+                oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
 
-                SAPbouiCOM.EditText ETODRQTY = (SAPbouiCOM.EditText)oForm.Items.Item("ETODRQTY").Specific;
-                SAPbouiCOM.EditText ETOLRNCE = (SAPbouiCOM.EditText)oForm.Items.Item("ETOLRNCE").Specific;
-                SAPbouiCOM.EditText ETTLQTY = (SAPbouiCOM.EditText)oForm.Items.Item("ETTLQTY").Specific;
+                if (!CanModifyTrims(oForm))
+                    return;
+
+                _isUpdatingTrims = true;
 
                 decimal orderQty = decimal.TryParse(ETODRQTY.Value, out decimal qty) ? qty : 0;
                 decimal toleranceRate = decimal.TryParse(ETOLRNCE.Value, out decimal rate) ? rate : 0;
 
                 decimal totalQty = orderQty + (orderQty * toleranceRate / 100);
 
-                ETTLQTY.Value = totalQty.ToString("0.##");
+                oForm.Freeze(true);
+                frozen = true;
+
+                ETTLQTY.Value = totalQty.ToString("0.######", CultureInfo.CurrentCulture);
+
+                RecalculateAllTrimsRows(oForm);
+
+                oForm.Freeze(false);
+                frozen = false;
 
                 LoadProcessCosting(oForm);
             }
@@ -231,8 +329,16 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             {
                 Global.GFunc.ShowError($"Tolerance Quantity Calculation Error: {ex.Message}");
             }
+            finally
+            {
+                _isUpdatingTrims = false;
+
+                if (frozen && oForm != null)
+                    oForm.Freeze(false);
+            }
         }
 
+       
 
         //__________________________________________________________Button__________________________________________________________
 
@@ -445,6 +551,8 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
         //_____________________________________________________________________CFL__________________________________________________________
 
+      
+
         private void MTXCOMSN_ChooseFromListAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
         {
             SAPbouiCOM.Form oForm = null;
@@ -570,11 +678,16 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 SAPbouiCOM.EditText ETDFNTRY = (SAPbouiCOM.EditText)oForm.Items.Item("ETDFNTRY").Specific;
                 ETDFNTRY.Value = docEntry;
 
+                //SAPbouiCOM.EditText ETODRQTY = (SAPbouiCOM.EditText)oForm.Items.Item("ETODRQTY").Specific;
+                //ETODRQTY.Value = totalQty;
+
+                //SAPbouiCOM.EditText ETTLQTY = (SAPbouiCOM.EditText)oForm.Items.Item("ETTLQTY").Specific;
+                //ETTLQTY.Value = totalQty;
+
                 SAPbouiCOM.EditText ETODRQTY = (SAPbouiCOM.EditText)oForm.Items.Item("ETODRQTY").Specific;
                 ETODRQTY.Value = totalQty;
 
-                SAPbouiCOM.EditText ETTLQTY = (SAPbouiCOM.EditText)oForm.Items.Item("ETTLQTY").Specific;
-                ETTLQTY.Value = totalQty;
+                CalculateHeaderTotalQuantity(oForm);
 
                 SAPbouiCOM.EditText ETCADNO = (SAPbouiCOM.EditText)oForm.Items.Item("ETCADNO").Specific;
                 SAPbouiCOM.EditText ETCDNTRY = (SAPbouiCOM.EditText)oForm.Items.Item("ETCDNTRY").Specific;
@@ -790,23 +903,45 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
                         string itemCode = Convert.ToString(dt.GetValue("ItemCode", 0)).Trim();
                         string itemName = Convert.ToString(dt.GetValue("ItemName", 0)).Trim();
-
-                        // Get Current Version
                         string version = ((SAPbouiCOM.EditText)oForm.Items.Item("ETVERSON").Specific).Value.Trim();
 
-                        // Assign Selected Values
+                        string previousItemCode = GetTrimsCellValue(oMatrix, "CLITMCOD", row);
+
                         oMatrix.SetCellWithoutValidation(row, "CLITMCOD", itemCode);
                         oMatrix.SetCellWithoutValidation(row, "CLITMNAM", itemName);
                         oMatrix.SetCellWithoutValidation(row, "CLVERSN", version);
 
-                        // Synchronize Matrix Data
+                        string selectedPriceList = GetTrimsComboValue(oMatrix, "CLPRILST", row);
+
+                        if (!string.Equals(previousItemCode, itemCode, StringComparison.OrdinalIgnoreCase))
+                        {
+                            if (!string.IsNullOrWhiteSpace(selectedPriceList) && selectedPriceList != ManualPriceList)
+                            {
+                                ApplyTrimsRowPrice(oForm, row);
+                            }
+                            else
+                            {
+                                oMatrix.SetCellWithoutValidation(row, "CLPRICE", "");
+                                CalculateTrimsRow(oForm, row, "CLPRICE");
+                            }
+                        }
+
                         oMatrix.FlushToDataSource();
 
-                        // Create New Line
                         if (row == oMatrix.VisualRowCount)
                         {
-                            Global.GFunc.AddLineIfLastRowHasValue(oForm,"MTXTRMS","@FIL_DR_PCSTA","U_ITEMCODE");
+                            int previousRowCount = oMatrix.RowCount;
+
+                            Global.GFunc.AddLineIfLastRowHasValue(oForm, "MTXTRMS", "@FIL_DR_PCSTA", "U_ITEMCODE");
+
+                            if (oMatrix.RowCount > previousRowCount)
+                            {
+                                InitializeTrimsRow(oForm, oMatrix.RowCount);
+                            }
                         }
+
+                        RefreshTrimsMatrixEditability(oForm);
+
                         break;
 
                     // Unit of Measurement
@@ -1014,8 +1149,295 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             }
         }
 
+        private void MTXTRMS_ValidateBefore(object sboObject, SAPbouiCOM.SBOItemEventArg pVal, out bool BubbleEvent)
+        {
+            BubbleEvent = true;
+
+            if (_isUpdatingTrims || pVal.Row <= 0)
+                return;
+
+            try
+            {
+                SAPbouiCOM.Form oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
+
+                if (!CanModifyTrims(oForm))
+                    return;
+
+                if (pVal.ColUID != "CLQTY" && pVal.ColUID != "CLWSTPER" && pVal.ColUID != "CLWSTQTY" && pVal.ColUID != "CLPRICE")
+                    return;
+
+                SAPbouiCOM.Matrix oMatrix = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXTRMS").Specific;
+
+                decimal value = GetTrimsNumericValue(oMatrix, pVal.ColUID, pVal.Row);
+
+                if (value < 0)
+                {
+                    Global.GFunc.ShowError("Negative values are not allowed.");
+                    BubbleEvent = false;
+                    return;
+                }
+
+                if (pVal.ColUID == "CLWSTQTY")
+                {
+                    decimal qty = GetTrimsNumericValue(oMatrix, "CLQTY", pVal.Row);
+
+                    if (qty <= 0 && value > 0)
+                    {
+                        Global.GFunc.ShowError("Quantity must be greater than zero before entering wastage quantity.");
+                        BubbleEvent = false;
+                        return;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Global.GFunc.ShowError($"Trims Validation Error: {ex.Message}");
+                BubbleEvent = false;
+            }
+        }
+
+        private void MTXTRMS_ValidateAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
+        {
+            if (_isUpdatingTrims || pVal.Row <= 0 || !pVal.ItemChanged)
+                return;
+
+            if (pVal.ColUID != "CLQTY" && pVal.ColUID != "CLWSTPER" && pVal.ColUID != "CLWSTQTY" && pVal.ColUID != "CLPRICE")
+                return;
+
+            try
+            {
+                SAPbouiCOM.Form oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
+
+                if (!CanModifyTrims(oForm))
+                    return;
+
+                _isUpdatingTrims = true;
+
+                CalculateTrimsRow(oForm, pVal.Row, pVal.ColUID);
+
+                MTXTRMS.FlushToDataSource();
+                SetTrimsUpdateMode(oForm);
+            }
+            catch (Exception ex)
+            {
+                Global.GFunc.ShowError($"Trims Calculation Error: {ex.Message}");
+            }
+            finally
+            {
+                _isUpdatingTrims = false;
+            }
+        }
+
+        private void MTXTRMS_ComboSelectAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
+        {
+            if (_isUpdatingTrims || pVal.Row <= 0 || !pVal.ItemChanged)
+                return;
+
+            if (pVal.ColUID != "CLSZCLAP" && pVal.ColUID != "CLPRILST")
+                return;
+
+            try
+            {
+                SAPbouiCOM.Form oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
+
+                if (!CanModifyTrims(oForm))
+                    return;
+
+                _isUpdatingTrims = true;
+
+                switch (pVal.ColUID)
+                {
+                    case "CLSZCLAP":
+                        ApplyTrimsRowEditability(MTXTRMS, pVal.Row);
+                        break;
+
+                    case "CLPRILST":
+                        ApplyTrimsRowPrice(oForm, pVal.Row);
+                        break;
+                }
+
+                MTXTRMS.FlushToDataSource();
+                SetTrimsUpdateMode(oForm);
+            }
+            catch (Exception ex)
+            {
+                Global.GFunc.ShowError($"Trims Combo Selection Error: {ex.Message}");
+            }
+            finally
+            {
+                _isUpdatingTrims = false;
+            }
+        }
 
         //        _________________________________________________________User Define Function___________________________________________________________________________________________________________________________
+        private void CalculateHeaderTotalQuantity(SAPbouiCOM.Form oForm)
+        {
+            SAPbouiCOM.EditText oOrderQty = (SAPbouiCOM.EditText)oForm.Items.Item("ETODRQTY").Specific;
+            SAPbouiCOM.EditText oTolerance = (SAPbouiCOM.EditText)oForm.Items.Item("ETOLRNCE").Specific;
+            SAPbouiCOM.EditText oTotalQty = (SAPbouiCOM.EditText)oForm.Items.Item("ETTLQTY").Specific;
+
+            decimal orderQty = string.IsNullOrWhiteSpace(oOrderQty.Value) ? 0 : decimal.Parse(oOrderQty.Value, CultureInfo.CurrentCulture);
+            decimal toleranceRate = string.IsNullOrWhiteSpace(oTolerance.Value) ? 0 : decimal.Parse(oTolerance.Value, CultureInfo.CurrentCulture);
+
+            decimal totalQty = orderQty + (orderQty * toleranceRate / 100);
+
+            oTotalQty.Value = totalQty.ToString("0.######", CultureInfo.CurrentCulture);
+        }
+        private static int GetTrimsColumnIndex(SAPbouiCOM.Matrix oMatrix, string columnUID)
+        {
+            for (int i = 1; i <= oMatrix.Columns.Count; i++)
+            {
+                if (oMatrix.Columns.Item(i).UniqueID == columnUID)
+                    return i;
+            }
+
+            throw new Exception($"Matrix column '{columnUID}' not found.");
+        }
+
+        private static string GetTrimsCellValue(SAPbouiCOM.Matrix oMatrix, string columnUID, int row)
+        {
+            SAPbouiCOM.EditText oEdit = (SAPbouiCOM.EditText)oMatrix.Columns.Item(columnUID).Cells.Item(row).Specific;
+            return oEdit.Value.Trim();
+        }
+
+        private static decimal GetTrimsNumericValue(SAPbouiCOM.Matrix oMatrix, string columnUID, int row)
+        {
+            string value = GetTrimsCellValue(oMatrix, columnUID, row);
+
+            if (string.IsNullOrWhiteSpace(value))
+                return 0;
+
+            if (!decimal.TryParse(value, NumberStyles.Number, CultureInfo.CurrentCulture, out decimal result))
+                throw new Exception($"Invalid numeric value in column '{columnUID}', row {row}.");
+
+            return result;
+        }
+        private static string GetTrimsComboValue(SAPbouiCOM.Matrix oMatrix, string columnUID, int row)
+        {
+            SAPbouiCOM.ComboBox oCombo = (SAPbouiCOM.ComboBox)oMatrix.Columns.Item(columnUID).Cells.Item(row).Specific;
+            return oCombo.Selected == null ? "" : oCombo.Selected.Value.Trim();
+        }
+
+        private static void SetTrimsNumericValue(SAPbouiCOM.Matrix oMatrix, string columnUID, int row, decimal value)
+        {
+            oMatrix.SetCellWithoutValidation(row, columnUID, value.ToString("0.######", CultureInfo.CurrentCulture));
+        }
+
+        private static bool CanModifyTrims(SAPbouiCOM.Form oForm)
+        {
+            return oForm.Mode == SAPbouiCOM.BoFormMode.fm_ADD_MODE ||
+                   oForm.Mode == SAPbouiCOM.BoFormMode.fm_OK_MODE ||
+                   oForm.Mode == SAPbouiCOM.BoFormMode.fm_UPDATE_MODE;
+        }
+        private static void SetTrimsUpdateMode(SAPbouiCOM.Form oForm)
+        {
+            if (oForm.Mode == SAPbouiCOM.BoFormMode.fm_OK_MODE)
+                oForm.Mode = SAPbouiCOM.BoFormMode.fm_UPDATE_MODE;
+        }
+
+        private static void ApplyTrimsRowEditability(SAPbouiCOM.Matrix oMatrix, int row)
+        {
+            if (row <= 0 || row > oMatrix.RowCount)
+                return;
+
+            string applicability = GetTrimsComboValue(oMatrix, "CLSZCLAP", row);
+            int qtyColumn = GetTrimsColumnIndex(oMatrix, "CLQTY");
+
+            bool isQtyEditable = applicability == "N" || string.IsNullOrWhiteSpace(applicability);
+
+            oMatrix.CommonSetting.SetCellEditable(row, qtyColumn, isQtyEditable);
+        }
+
+        public static void InitializeTrimsRow(SAPbouiCOM.Form oForm, int row)
+        {
+            SAPbouiCOM.Matrix oMatrix = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXTRMS").Specific;
+
+            if (row <= 0 || row > oMatrix.RowCount)
+                return;
+
+            oMatrix.SetCellWithoutValidation(row, "CLSZCLAP", "N");
+            oMatrix.SetCellWithoutValidation(row, "CLPRILST", ManualPriceList);
+
+            SetTrimsNumericValue(oMatrix, "CLQTY", row, 0);
+            SetTrimsNumericValue(oMatrix, "CLWSTPER", row, 0);
+            SetTrimsNumericValue(oMatrix, "CLWSTQTY", row, 0);
+            SetTrimsNumericValue(oMatrix, "CLTOLQTY", row, 0);
+            SetTrimsNumericValue(oMatrix, "CLTTLQTY", row, 0);
+            SetTrimsNumericValue(oMatrix, "CLPRICE", row, 0);
+            SetTrimsNumericValue(oMatrix, "CLAMT", row, 0);
+
+            ApplyTrimsRowEditability(oMatrix, row);
+            oMatrix.FlushToDataSource();
+        }
+
+        private void CalculateTrimsRow(SAPbouiCOM.Form oForm, int row, string changedColumn)
+        {
+            SAPbouiCOM.Matrix oMatrix = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXTRMS").Specific;
+
+            if (row <= 0 || row > oMatrix.RowCount)
+                return;
+
+            decimal qty = GetTrimsNumericValue(oMatrix, "CLQTY", row);
+            decimal wastagePer = GetTrimsNumericValue(oMatrix, "CLWSTPER", row);
+            decimal wastageQty = GetTrimsNumericValue(oMatrix, "CLWSTQTY", row);
+            decimal price = GetTrimsNumericValue(oMatrix, "CLPRICE", row);
+
+            string toleranceText = ((SAPbouiCOM.EditText)oForm.Items.Item("ETOLRNCE").Specific).Value.Trim();
+            decimal toleranceRate = string.IsNullOrWhiteSpace(toleranceText) ? 0 : decimal.Parse(toleranceText, CultureInfo.CurrentCulture);
+
+            // Calculate wastage based on the changed column
+            if (changedColumn == "CLWSTQTY")
+            {
+                wastagePer = qty > 0 ? wastageQty * 100 / qty : 0;
+                SetTrimsNumericValue(oMatrix, "CLWSTPER", row, wastagePer);
+            }
+            else if (changedColumn == "CLWSTPER" || changedColumn == "CLQTY")
+            {
+                wastageQty = qty * wastagePer / 100;
+                SetTrimsNumericValue(oMatrix, "CLWSTQTY", row, wastageQty);
+            }
+
+            // Calculate tolerance quantity
+            decimal toleranceQty = qty * toleranceRate / 100;
+
+            // Calculate total quantity
+            decimal totalQty = qty + wastageQty + toleranceQty;
+
+            // Calculate total amount
+            decimal amount = totalQty * price;
+
+            SetTrimsNumericValue(oMatrix, "CLTOLQTY", row, toleranceQty);
+            SetTrimsNumericValue(oMatrix, "CLTTLQTY", row, totalQty);
+            SetTrimsNumericValue(oMatrix, "CLAMT", row, amount);
+        }
+
+        public static void RefreshTrimsMatrixEditability(SAPbouiCOM.Form oForm)
+        {
+            SAPbouiCOM.Matrix oMatrix = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXTRMS").Specific;
+
+            for (int row = 1; row <= oMatrix.RowCount; row++)
+            {
+                ApplyTrimsRowEditability(oMatrix, row);
+            }
+        }
+
+        private void RecalculateAllTrimsRows(SAPbouiCOM.Form oForm)
+        {
+            SAPbouiCOM.Matrix oMatrix = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXTRMS").Specific;
+
+            for (int row = 1; row <= oMatrix.RowCount; row++)
+            {
+                string itemCode = GetTrimsCellValue(oMatrix, "CLITMCOD", row);
+
+                if (string.IsNullOrWhiteSpace(itemCode))
+                    continue;
+
+                CalculateTrimsRow(oForm, row, "ETOLRNCE");
+            }
+
+            oMatrix.FlushToDataSource();
+            SetTrimsUpdateMode(oForm);
+        }
 
         private bool FilterDistinctItemTypes(SAPbouiCOM.Form oForm)
         {
@@ -1098,6 +1520,88 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 if (oRS != null)
                     System.Runtime.InteropServices.Marshal.ReleaseComObject(oRS);
             }
+        }
+        public static void LoadTrimsPriceLists(SAPbouiCOM.Form oForm)
+        {
+            SAPbouiCOM.Matrix oMatrix = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXTRMS").Specific;
+            SAPbouiCOM.Column oColumn = oMatrix.Columns.Item("CLPRILST");
+
+            string query = @"SELECT '-1' AS ""ListNum"", 'Default' AS ""ListName"" FROM DUMMY
+                    UNION ALL
+                    SELECT TO_NVARCHAR(""ListNum""), ""ListName"" FROM ""OPLN""
+                    ORDER BY ""ListNum""";
+
+            Global.GFunc.setMatrixComboBoxValue(oColumn, query);
+
+            oColumn.DisplayDesc = true;
+        }
+
+        private decimal? GetTrimsItemPrice(string itemCode, string priceList)
+        {
+            SAPbobsCOM.Recordset oRS = null;
+
+            try
+            {
+                if (string.IsNullOrWhiteSpace(itemCode))
+                    return null;
+
+                if (!int.TryParse(priceList, out int listNum) || listNum < 0)
+                    return null;
+
+                string safeItemCode = itemCode.Replace("'", "''");
+
+                string query = $@"SELECT ""Price"", ""Currency""
+                         FROM ""ITM1""
+                         WHERE ""ItemCode"" = '{safeItemCode}'
+                         AND ""PriceList"" = {listNum}";
+
+                oRS = (SAPbobsCOM.Recordset)Global.oComp.GetBusinessObject(SAPbobsCOM.BoObjectTypes.BoRecordset);
+                oRS.DoQuery(query);
+
+                if (oRS.EoF)
+                    return null;
+
+                return Convert.ToDecimal(oRS.Fields.Item("Price").Value);
+            }
+            finally
+            {
+                if (oRS != null)
+                    System.Runtime.InteropServices.Marshal.ReleaseComObject(oRS);
+            }
+        }
+
+        private void ApplyTrimsRowPrice(SAPbouiCOM.Form oForm, int row)
+        {
+            SAPbouiCOM.Matrix oMatrix = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXTRMS").Specific;
+
+            string itemCode = GetTrimsCellValue(oMatrix, "CLITMCOD", row);
+            string priceList = GetTrimsComboValue(oMatrix, "CLPRILST", row);
+
+            if (string.IsNullOrWhiteSpace(priceList) || priceList == ManualPriceList)
+            {
+                oMatrix.SetCellWithoutValidation(row, "CLPRICE", "");
+            }
+            else if (string.IsNullOrWhiteSpace(itemCode))
+            {
+                oMatrix.SetCellWithoutValidation(row, "CLPRICE", "");
+                Global.GFunc.ShowWarning("Please select an Item Code first.");
+            }
+            else
+            {
+                decimal? price = GetTrimsItemPrice(itemCode, priceList);
+
+                if (price.HasValue)
+                {
+                    SetTrimsNumericValue(oMatrix, "CLPRICE", row, price.Value);
+                }
+                else
+                {
+                    oMatrix.SetCellWithoutValidation(row, "CLPRICE", "");
+                    Global.GFunc.ShowWarning($"No price found for Item '{itemCode}' in the selected Price List.");
+                }
+            }
+
+            CalculateTrimsRow(oForm, row, "CLPRICE");
         }
 
         private void CalculateMatrixTotal(SAPbouiCOM.Form oForm, string matrixUID, string columnUID, string totalFieldUID)

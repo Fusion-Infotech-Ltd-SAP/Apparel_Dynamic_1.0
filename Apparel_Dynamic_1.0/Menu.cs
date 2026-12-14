@@ -1065,7 +1065,7 @@ namespace Apparel_Dynamic_1._0
                         MTXATTCH.AutoResizeColumns();
                         
                         GRDFAB.AutoResizeColumns();
-
+                        ProcurementCosting.LoadTrimsPriceLists(oForm);
                         // Series Initialization
                         if (oForm.Mode == SAPbouiCOM.BoFormMode.fm_ADD_MODE)
                         {
@@ -1086,12 +1086,14 @@ namespace Apparel_Dynamic_1._0
                             Global.GFunc.AddLineIfLastRowHasValue(oForm, "MTXCOMSN", "@FIL_DR_PCSCOMSN", "U_CARDCODE");
                             Global.GFunc.AddLineIfLastRowHasValue(oForm, "MTXATTCH", "@FIL_DR_PCSATCH", "U_ATCHMENT");
 
+                            if (MTXTRMS.RowCount > 0)
+                                ProcurementCosting.InitializeTrimsRow(oForm, MTXTRMS.RowCount);
 
-                            // Load Price List for Trims
-                            string priceListQuery = @"SELECT ""ListNum"", ""ListName"" FROM OPLN ORDER BY ""ListNum""";
-                            SAPbouiCOM.Matrix oMatrix = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXTRMS").Specific;
-                            SAPbouiCOM.Column CLPRILST = oMatrix.Columns.Item("CLPRILST");
-                            Global.GFunc.setMatrixComboBoxValue(CLPRILST, priceListQuery);
+                            //// Load Price List for Trims
+                            //string priceListQuery = @"SELECT ""ListNum"", ""ListName"" FROM OPLN ORDER BY ""ListNum""";
+                            //SAPbouiCOM.Matrix oMatrix = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXTRMS").Specific;
+                            //SAPbouiCOM.Column CLPRILST = oMatrix.Columns.Item("CLPRILST");
+                            //Global.GFunc.setMatrixComboBoxValue(CLPRILST, priceListQuery);
 
 
                             //// Load Item Groups for Trims
@@ -1637,6 +1639,50 @@ namespace Apparel_Dynamic_1._0
                                 Global.GFunc.SetItemsEnabled(oForm, true, "CBSERIES", "ETHUSBNM", "ETCUSTMR");
 
                                 Global.GFunc.ReEnableChooseFromList(oForm, "ETCUSTMR", "CFL_OCRD", "CardCode");
+                                break;
+                            }
+                        case "FIL_FRM_PRECSTING":
+                            {
+                                try
+                                {
+                                    oForm.Freeze(true);
+
+                                    if (oForm.Mode == SAPbouiCOM.BoFormMode.fm_ADD_MODE)
+                                    {
+                                        Global.GFunc.SetItemsEnabled(oForm, false, "ETDOCNUM");
+                                        Global.GFunc.SetItemsEnabled(oForm, true, "CBSERIES", "ETDOCDAT");
+
+                                        string today = DateTime.Now.ToString("yyyyMMdd");
+                                        SAPbouiCOM.DBDataSource oDBH = oForm.DataSources.DBDataSources.Item("@FIL_DH_OPCS");
+                                        oDBH.SetValue("U_DOCDATE", 0, today);
+
+                                        ((SAPbouiCOM.EditText)oForm.Items.Item("ETDOCDAT").Specific).Value = today;
+                                        ((SAPbouiCOM.EditText)oForm.Items.Item("ETVERSON").Specific).Value = "1";
+
+                                        UpdateSeriesAndDocNumByDate(oForm, oDBH, today, "FIL_D_OPCS");
+
+                                        Global.GFunc.AddLineIfLastRowHasValue(oForm, "MTXFOB", "@FIL_DR_PCSFOB", "U_FOB");
+                                        Global.GFunc.AddLineIfLastRowHasValue(oForm, "MTXTRMS", "@FIL_DR_PCSTA", "U_ITEMCODE");
+                                        Global.GFunc.AddLineIfLastRowHasValue(oForm, "MTXCOMSN", "@FIL_DR_PCSCOMSN", "U_CARDCODE");
+                                        Global.GFunc.AddLineIfLastRowHasValue(oForm, "MTXATTCH", "@FIL_DR_PCSATCH", "U_ATCHMENT");
+
+                                        SAPbouiCOM.Matrix oMatrix = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXTRMS").Specific;
+
+                                        if (oMatrix.RowCount > 0)
+                                            ProcurementCosting.InitializeTrimsRow(oForm, oMatrix.RowCount);
+
+                                        ProcurementCosting.RefreshTrimsMatrixEditability(oForm);
+                                    }
+                                }
+                                catch (Exception ex)
+                                {
+                                    Global.GFunc.ShowError($"Procurement Costing Initialization Error: {ex.Message}");
+                                }
+                                finally
+                                {
+                                    oForm.Freeze(false);
+                                }
+
                                 break;
                             }
                     }

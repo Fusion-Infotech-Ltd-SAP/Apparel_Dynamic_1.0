@@ -30,6 +30,8 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
         private SAPbouiCOM.Matrix MTXFOB, MTXATTCH, MTXCOLOR, MTXTMFAB, MTXTRMS, MTXOTCST, MTXPRCST, MTXCSTEL, MTXSUMRY, MTXCOMSN, MTXTMTRM;
 
+        
+
         private SAPbouiCOM.Grid GRDFAB, GRDVRSN, GRDAVGDT;
 
         private SAPbouiCOM.Button ADDButton, BTNCANCEL, BTNLDFAB, BTNLDCEL, BTNSAVE, BTVRSN, BRWSBTN, DISPBTN, DELBTN;
@@ -40,7 +42,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
         public override void OnInitializeComponent()
         {
-            //               StaticText
+            //                StaticText
             this.STSTYLCD = ((SAPbouiCOM.StaticText)(this.GetItem("STSTYLCD").Specific));
             this.STYLDESC = ((SAPbouiCOM.StaticText)(this.GetItem("STYLDESC").Specific));
             this.STCUSTCD = ((SAPbouiCOM.StaticText)(this.GetItem("STCUSTCD").Specific));
@@ -60,7 +62,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             this.STLPRCST = ((SAPbouiCOM.StaticText)(this.GetItem("STLPRCST").Specific));
             this.STTLCSEL = ((SAPbouiCOM.StaticText)(this.GetItem("STTLCSEL").Specific));
             this.STAVGDTL = ((SAPbouiCOM.StaticText)(this.GetItem("STAVGDTL").Specific));
-            //               EditText
+            //                EditText
             this.ETSTYLCD = ((SAPbouiCOM.EditText)(this.GetItem("ETSTYLCD").Specific));
             this.ETSTYLCD.ChooseFromListAfter += new SAPbouiCOM._IEditTextEvents_ChooseFromListAfterEventHandler(this.ETSTYLCD_ChooseFromListAfter);
             this.ETYLDESC = ((SAPbouiCOM.EditText)(this.GetItem("ETYLDESC").Specific));
@@ -88,12 +90,12 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             this.ETLPRCST = ((SAPbouiCOM.EditText)(this.GetItem("ETLPRCST").Specific));
             this.ETTLCSEL = ((SAPbouiCOM.EditText)(this.GetItem("ETTLCSEL").Specific));
             this.CBSERIES = ((SAPbouiCOM.ComboBox)(this.GetItem("CBSERIES").Specific));
-            //                LinkedButton
+            //                 LinkedButton
             this.LKSTYLCD = ((SAPbouiCOM.LinkedButton)(this.GetItem("LKSTYLCD").Specific));
             this.LKCUSTCD = ((SAPbouiCOM.LinkedButton)(this.GetItem("LKCUSTCD").Specific));
             this.LKCADNO = ((SAPbouiCOM.LinkedButton)(this.GetItem("LKCADNO").Specific));
             this.LKDRFTNO = ((SAPbouiCOM.LinkedButton)(this.GetItem("LKDRFTNO").Specific));
-            //               Folder
+            //                Folder
             this.TABFAB = ((SAPbouiCOM.Folder)(this.GetItem("TABFAB").Specific));
             this.TABTRMS = ((SAPbouiCOM.Folder)(this.GetItem("TABTRMS").Specific));
             this.TABOTCST = ((SAPbouiCOM.Folder)(this.GetItem("TABOTCST").Specific));
@@ -104,11 +106,12 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             this.TABVRSN = ((SAPbouiCOM.Folder)(this.GetItem("TABVRSN").Specific));
             this.TABTMFAB = ((SAPbouiCOM.Folder)(this.GetItem("TABTMFAB").Specific));
             this.TABTPTRM = ((SAPbouiCOM.Folder)(this.GetItem("TABTPTRM").Specific));
-            //               Matrix
+            //                Matrix
             this.MTXFOB = ((SAPbouiCOM.Matrix)(this.GetItem("MTXFOB").Specific));
             this.MTXCOLOR = ((SAPbouiCOM.Matrix)(this.GetItem("MTXCOLOR").Specific));
             this.MTXTMFAB = ((SAPbouiCOM.Matrix)(this.GetItem("MTXTMFAB").Specific));
             this.MTXTRMS = ((SAPbouiCOM.Matrix)(this.GetItem("MTXTRMS").Specific));
+            this.MTXTRMS.DoubleClickAfter += new SAPbouiCOM._IMatrixEvents_DoubleClickAfterEventHandler(this.MTXTRMS_DoubleClickAfter);
             this.MTXTRMS.ChooseFromListAfter += new SAPbouiCOM._IMatrixEvents_ChooseFromListAfterEventHandler(this.MTXTRMS_ChooseFromListAfter);
             this.MTXTRMS.ChooseFromListBefore += new SAPbouiCOM._IMatrixEvents_ChooseFromListBeforeEventHandler(this.MTXTRMS_ChooseFromListBefore);
             this.MTXTRMS.ComboSelectAfter += new SAPbouiCOM._IMatrixEvents_ComboSelectAfterEventHandler(this.MTXTRMS_ComboSelectAfter);
@@ -124,11 +127,11 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             this.MTXCOMSN.ChooseFromListAfter += new SAPbouiCOM._IMatrixEvents_ChooseFromListAfterEventHandler(this.MTXCOMSN_ChooseFromListAfter);
             this.MTXCOMSN.ChooseFromListBefore += new SAPbouiCOM._IMatrixEvents_ChooseFromListBeforeEventHandler(this.MTXCOMSN_ChooseFromListBefore);
             this.MTXTMTRM = ((SAPbouiCOM.Matrix)(this.GetItem("MTXTMTRM").Specific));
-            //               Grid
+            //                Grid
             this.GRDFAB = ((SAPbouiCOM.Grid)(this.GetItem("GRDFAB").Specific));
             this.GRDVRSN = ((SAPbouiCOM.Grid)(this.GetItem("GRDVRSN").Specific));
             this.GRDAVGDT = ((SAPbouiCOM.Grid)(this.GetItem("GRDAVGDT").Specific));
-            //               Button
+            //                Button
             this.ADDButton = ((SAPbouiCOM.Button)(this.GetItem("1").Specific));
             this.BTNCANCEL = ((SAPbouiCOM.Button)(this.GetItem("2").Specific));
             this.BTNLDFAB = ((SAPbouiCOM.Button)(this.GetItem("BTNLDFAB").Specific));
@@ -185,6 +188,78 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             {
                 if (frozen)
                     oForm.Freeze(false);
+            }
+        }
+
+        //________________________________________________________DOuble CLick_________________________________
+        private void MTXTRMS_DoubleClickAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
+        {
+            try
+            {
+                if (pVal.Row <= 0)
+                    return;
+
+                SAPbouiCOM.Form oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
+
+                if (!CanModifyTrims(oForm))
+                    return;
+
+                SAPbouiCOM.Matrix oMatrix = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXTRMS").Specific;
+                int row = pVal.Row;
+
+                if (row > oMatrix.RowCount)
+                    return;
+
+                string itemCode = GetTrimsCellValue(oMatrix, "CLITMCOD", row);
+                string applicability = GetTrimsComboValue(oMatrix, "CLSZCLAP", row);
+
+                if (string.IsNullOrWhiteSpace(itemCode))
+                {
+                    Global.GFunc.ShowWarning("Please select an Item Code first.");
+                    return;
+                }
+
+                if (applicability == "N")
+                {
+                    Application.SBO_Application.StatusBar.SetText("Size and Color are not applicable. Please enter the quantity manually.", SAPbouiCOM.BoMessageTime.bmt_Short, SAPbouiCOM.BoStatusBarMessageType.smt_Warning);
+                    return;
+                }
+
+                if (applicability != "S" && applicability != "C" && applicability != "B")
+                {
+                    Global.GFunc.ShowWarning("Please select a valid Size and Color Applicability.");
+                    return;
+                }
+
+                string draftEntry = ((SAPbouiCOM.EditText)oForm.Items.Item("ETDFNTRY").Specific).Value.Trim();
+                string version = ((SAPbouiCOM.EditText)oForm.Items.Item("ETVERSON").Specific).Value.Trim();
+
+                if (!int.TryParse(draftEntry, out int draftDocEntry) || draftDocEntry <= 0)
+                {
+                    Global.GFunc.ShowWarning("Please select a Draft Order first.");
+                    return;
+                }
+
+                string currentStep = "Creating Size Color Applicable Form";
+
+                try
+                {
+                    SizeColorApplicable oSizeColorForm = new SizeColorApplicable();
+
+                    currentStep = "Showing Size Color Applicable Form";
+                    oSizeColorForm.Show();
+
+                    currentStep = "Initializing Size Color Applicable Context";
+                    //oSizeColorForm.InitializeContext(oForm.UniqueID, row, itemCode, applicability, draftDocEntry, version);
+                }
+                catch (Exception ex)
+                {
+                    Global.GFunc.ShowError($"Size Color Applicable Error [{currentStep}]: {ex.Message}");
+                }
+            }
+            catch (Exception ex)
+            {
+                Global.GFunc.ShowError($"Trims Double Click Error: {ex.Message}");
             }
         }
 
@@ -651,79 +726,213 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             }
         }
 
-        private void ETDRFTNO_ChooseFromListAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
+        //private void ETDRFTNO_ChooseFromListAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
+        //{
+        //    SAPbobsCOM.Recordset oRS = null;
+
+        //    try
+        //    {
+        //        SAPbouiCOM.Form oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
+        //        if (oForm.Mode == SAPbouiCOM.BoFormMode.fm_FIND_MODE)
+        //            return;
+
+        //        SAPbouiCOM.ISBOChooseFromListEventArg cflArg = (SAPbouiCOM.ISBOChooseFromListEventArg)pVal;
+        //        SAPbouiCOM.DataTable dt = cflArg.SelectedObjects;
+        //        if (dt == null || dt.Rows.Count == 0)
+        //            return;
+
+        //        string docNum = dt.GetValue("DocNum", 0).ToString().Trim();
+        //        string docEntry = dt.GetValue("DocEntry", 0).ToString().Trim();
+        //        string styleCode = dt.GetValue("U_STYLECODE", 0).ToString().Trim();
+        //        string totalQty = dt.GetValue("U_TOTALQTY", 0).ToString().Trim();
+
+
+        //        SAPbouiCOM.EditText ETDRFTNO = (SAPbouiCOM.EditText)oForm.Items.Item("ETDRFTNO").Specific;
+        //        ETDRFTNO.Value = docNum;
+
+        //        SAPbouiCOM.EditText ETDFNTRY = (SAPbouiCOM.EditText)oForm.Items.Item("ETDFNTRY").Specific;
+        //        ETDFNTRY.Value = docEntry;
+
+        //        //SAPbouiCOM.EditText ETODRQTY = (SAPbouiCOM.EditText)oForm.Items.Item("ETODRQTY").Specific;
+        //        //ETODRQTY.Value = totalQty;
+
+        //        //SAPbouiCOM.EditText ETTLQTY = (SAPbouiCOM.EditText)oForm.Items.Item("ETTLQTY").Specific;
+        //        //ETTLQTY.Value = totalQty;
+
+        //        SAPbouiCOM.EditText ETODRQTY = (SAPbouiCOM.EditText)oForm.Items.Item("ETODRQTY").Specific;
+        //        ETODRQTY.Value = totalQty;
+
+        //        CalculateHeaderTotalQuantity(oForm);
+
+        //        SAPbouiCOM.EditText ETCADNO = (SAPbouiCOM.EditText)oForm.Items.Item("ETCADNO").Specific;
+        //        SAPbouiCOM.EditText ETCDNTRY = (SAPbouiCOM.EditText)oForm.Items.Item("ETCDNTRY").Specific;
+
+        //        ETCADNO.Value = "";
+        //        ETCDNTRY.Value = "";
+
+        //        string safeStyleCode = styleCode.Replace("'", "''");
+
+
+        //        string query = $@"SELECT TOP 1 ""DocNum"", ""DocEntry"" FROM ""@FIL_DH_CADFABCN"" WHERE ""U_STYLECODE"" = '{safeStyleCode}' AND ""U_SQNO"" = '{docNum}' ORDER BY ""DocEntry"" DESC";
+
+        //        oRS = (SAPbobsCOM.Recordset)Global.oComp.GetBusinessObject(SAPbobsCOM.BoObjectTypes.BoRecordset);
+        //        oRS.DoQuery(query);
+
+        //        if (!oRS.EoF)
+        //        {
+        //            ETCADNO.Value = oRS.Fields.Item("DocNum").Value.ToString();
+        //            ETCDNTRY.Value = oRS.Fields.Item("DocEntry").Value.ToString();
+        //            LoadProcessCosting(oForm);
+        //        }
+        //        else
+        //        {
+        //            Global.GFunc.ShowWarning("No CAD Fabric Consumption record found for the selected Draft.");
+        //        }
+        //    }
+        //    catch (Exception ex)
+        //    {
+        //        Global.GFunc.ShowError($"Draft ChooseFromListAfter Error: {ex.Message}");
+        //    }
+        //    finally
+        //    {
+        //        if (oRS != null)
+        //            System.Runtime.InteropServices.Marshal.ReleaseComObject(oRS);
+        //    }
+        //}
+
+        private void ETDRFTNO_ChooseFromListAfter(
+    object sboObject,
+    SAPbouiCOM.SBOItemEventArg pVal)
         {
             SAPbobsCOM.Recordset oRS = null;
+            string currentStep = "Initialization";
 
             try
             {
-                SAPbouiCOM.Form oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
+                SAPbouiCOM.Form oForm =
+                    Application.SBO_Application.Forms.Item(pVal.FormUID);
+
                 if (oForm.Mode == SAPbouiCOM.BoFormMode.fm_FIND_MODE)
                     return;
 
-                SAPbouiCOM.ISBOChooseFromListEventArg cflArg = (SAPbouiCOM.ISBOChooseFromListEventArg)pVal;
+                currentStep = "Reading CFL Selection";
+
+                SAPbouiCOM.ISBOChooseFromListEventArg cflArg =
+                    (SAPbouiCOM.ISBOChooseFromListEventArg)pVal;
+
                 SAPbouiCOM.DataTable dt = cflArg.SelectedObjects;
+
                 if (dt == null || dt.Rows.Count == 0)
                     return;
 
-                string docNum = dt.GetValue("DocNum", 0).ToString().Trim();
-                string docEntry = dt.GetValue("DocEntry", 0).ToString().Trim();
-                string styleCode = dt.GetValue("U_STYLECODE", 0).ToString().Trim();
-                string totalQty = dt.GetValue("U_TOTALQTY", 0).ToString().Trim();
-               
+                string docNum =
+                    Convert.ToString(dt.GetValue("DocNum", 0)).Trim();
 
-                SAPbouiCOM.EditText ETDRFTNO = (SAPbouiCOM.EditText)oForm.Items.Item("ETDRFTNO").Specific;
+                string docEntry =
+                    Convert.ToString(dt.GetValue("DocEntry", 0)).Trim();
+
+                string styleCode =
+                    Convert.ToString(dt.GetValue("U_STYLECODE", 0)).Trim();
+
+                string totalQty =
+                    Convert.ToString(dt.GetValue("U_TOTALQTY", 0)).Trim();
+
+                // Step 1: Draft Number
+                currentStep = "Setting ETDRFTNO";
+
+                SAPbouiCOM.EditText ETDRFTNO =
+                    (SAPbouiCOM.EditText)oForm.Items.Item("ETDRFTNO").Specific;
+
                 ETDRFTNO.Value = docNum;
 
-                SAPbouiCOM.EditText ETDFNTRY = (SAPbouiCOM.EditText)oForm.Items.Item("ETDFNTRY").Specific;
+                // Step 2: Draft Entry
+                currentStep = "Setting ETDFNTRY";
+
+                SAPbouiCOM.EditText ETDFNTRY =
+                    (SAPbouiCOM.EditText)oForm.Items.Item("ETDFNTRY").Specific;
+
                 ETDFNTRY.Value = docEntry;
 
-                //SAPbouiCOM.EditText ETODRQTY = (SAPbouiCOM.EditText)oForm.Items.Item("ETODRQTY").Specific;
-                //ETODRQTY.Value = totalQty;
+                // Step 3: Order Quantity
+                currentStep = $"Setting ETODRQTY. Value: {totalQty}";
 
-                //SAPbouiCOM.EditText ETTLQTY = (SAPbouiCOM.EditText)oForm.Items.Item("ETTLQTY").Specific;
-                //ETTLQTY.Value = totalQty;
+                SAPbouiCOM.EditText ETODRQTY =
+                    (SAPbouiCOM.EditText)oForm.Items.Item("ETODRQTY").Specific;
 
-                SAPbouiCOM.EditText ETODRQTY = (SAPbouiCOM.EditText)oForm.Items.Item("ETODRQTY").Specific;
                 ETODRQTY.Value = totalQty;
+
+                // Step 4: Total Quantity
+                currentStep = "Calculating Header Total Quantity";
 
                 CalculateHeaderTotalQuantity(oForm);
 
-                SAPbouiCOM.EditText ETCADNO = (SAPbouiCOM.EditText)oForm.Items.Item("ETCADNO").Specific;
-                SAPbouiCOM.EditText ETCDNTRY = (SAPbouiCOM.EditText)oForm.Items.Item("ETCDNTRY").Specific;
+                // Step 5: Clear CAD
+                currentStep = "Clearing CAD Fields";
+
+                SAPbouiCOM.EditText ETCADNO =
+                    (SAPbouiCOM.EditText)oForm.Items.Item("ETCADNO").Specific;
+
+                SAPbouiCOM.EditText ETCDNTRY =
+                    (SAPbouiCOM.EditText)oForm.Items.Item("ETCDNTRY").Specific;
 
                 ETCADNO.Value = "";
                 ETCDNTRY.Value = "";
 
+                // Step 6: CAD Query
+                currentStep = "Executing CAD Query";
+
                 string safeStyleCode = styleCode.Replace("'", "''");
-               
+                string safeDocNum = docNum.Replace("'", "''");
 
-                string query = $@"SELECT TOP 1 ""DocNum"", ""DocEntry"" FROM ""@FIL_DH_CADFABCN"" WHERE ""U_STYLECODE"" = '{safeStyleCode}' AND ""U_SQNO"" = '{docNum}' ORDER BY ""DocEntry"" DESC";
+                string query = $@"
+            SELECT TOP 1
+                ""DocNum"",
+                ""DocEntry""
+            FROM ""@FIL_DH_CADFABCN""
+            WHERE ""U_STYLECODE"" = '{safeStyleCode}'
+              AND ""U_SQNO"" = '{safeDocNum}'
+            ORDER BY ""DocEntry"" DESC";
 
-                oRS = (SAPbobsCOM.Recordset)Global.oComp.GetBusinessObject(SAPbobsCOM.BoObjectTypes.BoRecordset);
+                oRS = (SAPbobsCOM.Recordset)Global.oComp.GetBusinessObject(
+                    SAPbobsCOM.BoObjectTypes.BoRecordset);
+
                 oRS.DoQuery(query);
 
                 if (!oRS.EoF)
                 {
-                    ETCADNO.Value = oRS.Fields.Item("DocNum").Value.ToString();
-                    ETCDNTRY.Value = oRS.Fields.Item("DocEntry").Value.ToString();
+                    currentStep = "Setting ETCADNO";
+
+                    ETCADNO.Value =
+                        Convert.ToString(oRS.Fields.Item("DocNum").Value);
+
+                    currentStep = "Setting ETCDNTRY";
+
+                    ETCDNTRY.Value =
+                        Convert.ToString(oRS.Fields.Item("DocEntry").Value);
+
+                    currentStep = "Loading Process Costing";
+
                     LoadProcessCosting(oForm);
                 }
                 else
                 {
-                    Global.GFunc.ShowWarning("No CAD Fabric Consumption record found for the selected Draft.");
+                    Global.GFunc.ShowWarning(
+                        "No CAD Fabric Consumption record found for the selected Draft.");
                 }
             }
             catch (Exception ex)
             {
-                Global.GFunc.ShowError($"Draft ChooseFromListAfter Error: {ex.Message}");
+                Global.GFunc.ShowError(
+                    $"Draft CFL Error at [{currentStep}]: {ex.Message}");
             }
             finally
             {
                 if (oRS != null)
+                {
                     System.Runtime.InteropServices.Marshal.ReleaseComObject(oRS);
+                }
             }
-        }
+        }                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            
 
         private void ETDRFTNO_ChooseFromListBefore(object sboObject, SAPbouiCOM.SBOItemEventArg pVal, out bool BubbleEvent)
         {

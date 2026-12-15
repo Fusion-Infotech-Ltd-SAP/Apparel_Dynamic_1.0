@@ -13,16 +13,22 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
         {
         }
 
+        private SAPbouiCOM.Button BTNSAVE, BTNCNCEL;
+        private SAPbouiCOM.Button Button1;
+        private SAPbouiCOM.StaticText STITMCOD;
+        private SAPbouiCOM.EditText ETITMCOD;
+        private SAPbouiCOM.Grid GRDSCLSZ;
+
         /// <summary>
         /// Initialize components. Called by framework after form created.
         /// </summary>
         public override void OnInitializeComponent()
         {
-            this.Button0 = ((SAPbouiCOM.Button)(this.GetItem("Item_1").Specific));
-            this.Button1 = ((SAPbouiCOM.Button)(this.GetItem("Item_2").Specific));
-            this.StaticText0 = ((SAPbouiCOM.StaticText)(this.GetItem("Item_3").Specific));
-            this.EditText0 = ((SAPbouiCOM.EditText)(this.GetItem("Item_4").Specific));
-            this.Grid0 = ((SAPbouiCOM.Grid)(this.GetItem("Item_7").Specific));
+            this.BTNSAVE = ((SAPbouiCOM.Button)(this.GetItem("BTNSAVE").Specific));
+            this.BTNCNCEL = ((SAPbouiCOM.Button)(this.GetItem("BTNCNCEL").Specific));
+            this.STITMCOD = ((SAPbouiCOM.StaticText)(this.GetItem("STITMCOD").Specific));
+            this.ETITMCOD = ((SAPbouiCOM.EditText)(this.GetItem("ETITMCOD").Specific));
+            this.GRDSCLSZ = ((SAPbouiCOM.Grid)(this.GetItem("GRDSCLSZ").Specific));
             this.OnCustomInitialize();
 
         }
@@ -39,10 +45,6 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
         }
 
-        private SAPbouiCOM.Button Button0;
-        private SAPbouiCOM.Button Button1;
-        private SAPbouiCOM.StaticText StaticText0;
-        private SAPbouiCOM.EditText EditText0;
-        private SAPbouiCOM.Grid Grid0;
+      
     }
 }

@@ -211,6 +211,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                     return;
 
                 string itemCode = GetTrimsCellValue(oMatrix, "CLITMCOD", row);
+                string position = GetTrimsCellValue(oMatrix, "CLPOSTN", row);
                 string applicability = GetTrimsComboValue(oMatrix, "CLSZCLAP", row);
 
                 if (string.IsNullOrWhiteSpace(itemCode))
@@ -250,7 +251,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                     oSizeColorForm.Show();
 
                     currentStep = "Initializing Size Color Applicable Context";
-                    //oSizeColorForm.InitializeContext(oForm.UniqueID, row, itemCode, applicability, draftDocEntry, version);
+                    oSizeColorForm.InitializeContext(oForm.UniqueID, row, itemCode, position, applicability, draftDocEntry, version);
                 }
                 catch (Exception ex)
                 {

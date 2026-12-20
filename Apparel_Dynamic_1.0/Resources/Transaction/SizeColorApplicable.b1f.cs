@@ -65,18 +65,147 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
         private void GRDSCLSZ_ChooseFromListBefore(object sboObject, SAPbouiCOM.SBOItemEventArg pVal, out bool BubbleEvent)
         {
             BubbleEvent = true;
-            throw new System.NotImplementedException();
 
+            try
+            {
+                if (pVal.Row < 0)
+                    return;
+
+                SAPbouiCOM.ISBOChooseFromListEventArg cflArg = (SAPbouiCOM.ISBOChooseFromListEventArg)pVal;
+                string cflUID = cflArg.ChooseFromListUID;
+
+                if (cflUID != "CFL_CLR" && cflUID != "CFL_SIZE")
+                    return;
+
+                SAPbouiCOM.Form oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
+                SAPbouiCOM.ChooseFromList oCFL = oForm.ChooseFromLists.Item(cflUID);
+                SAPbouiCOM.Conditions oConditions = new SAPbouiCOM.Conditions();
+
+                SAPbouiCOM.Condition oCondition = oConditions.Add();
+                oCondition.Alias = "U_ACTIVE";
+                oCondition.Operation = SAPbouiCOM.BoConditionOperation.co_EQUAL;
+                oCondition.CondVal = "Y";
+
+                oCFL.SetConditions(oConditions);
+            }
+            catch (Exception ex)
+            {
+                BubbleEvent = false;
+                Global.GFunc.ShowError($"Size Color CFL Filter Error: {ex.Message}");
+            }
         }
 
         private void GRDSCLSZ_ChooseFromListAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
         {
-            throw new System.NotImplementedException();
+            SAPbouiCOM.Form oForm = null;
+            bool isFrozen = false;
 
+            try
+            {
+                if (pVal.Row < 0)
+                    return;
+
+                SAPbouiCOM.ISBOChooseFromListEventArg cflArg = (SAPbouiCOM.ISBOChooseFromListEventArg)pVal;
+                string cflUID = cflArg.ChooseFromListUID;
+
+                if (cflUID != "CFL_CLR" && cflUID != "CFL_SIZE")
+                    return;
+
+                SAPbouiCOM.DataTable selectedObjects = cflArg.SelectedObjects;
+
+                if (selectedObjects == null || selectedObjects.Rows.Count == 0)
+                    return;
+
+                oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
+                SAPbouiCOM.Grid oGrid = (SAPbouiCOM.Grid)oForm.Items.Item("GRDSCLSZ").Specific;
+                SAPbouiCOM.DataTable oDataTable = oGrid.DataTable;
+
+                int rowIndex = oGrid.GetDataTableRowIndex(pVal.Row);
+
+                if (rowIndex < 0 || rowIndex >= oDataTable.Rows.Count)
+                    return;
+
+                string code = Convert.ToString(selectedObjects.GetValue("Code", 0)).Trim();
+
+                if (string.IsNullOrWhiteSpace(code))
+                {
+                    Global.GFunc.ShowError("Selected Code cannot be empty.");
+                    return;
+                }
+
+                oForm.Freeze(true);
+                isFrozen = true;
+
+                switch (cflUID)
+                {
+                    case "CFL_CLR":
+                        string colorName = Convert.ToString(selectedObjects.GetValue("Name", 0)).Trim();
+                        oDataTable.SetValue("RM Color Code", rowIndex, code);
+                        oDataTable.SetValue("RM Color Name", rowIndex, colorName);
+                        break;
+
+                    case "CFL_SIZE":
+                        oDataTable.SetValue("Material Size", rowIndex, code);
+                        break;
+                }
+            }
+            catch (Exception ex)
+            {
+                Global.GFunc.ShowError($"Size Color CFL Selection Error: {ex.Message}");
+            }
+            finally
+            {
+                if (isFrozen && oForm != null)
+                    oForm.Freeze(false);
+            }
         }
 
 
         //________________________________________________________User Defined___________________________________________
+
+        private void ConfigureGridEditability()
+        {
+            try
+            {
+                bool showColor = _applicability == "C" || _applicability == "B";
+                bool showSize = _applicability == "S" || _applicability == "B";
+
+                // Color columns
+                GRDSCLSZ.Columns.Item("Color Code").Visible = showColor;
+                GRDSCLSZ.Columns.Item("Color Name").Visible = showColor;
+                GRDSCLSZ.Columns.Item("RM Color Code").Visible = showColor;
+                GRDSCLSZ.Columns.Item("RM Color Name").Visible = showColor;
+
+                // Size columns
+                GRDSCLSZ.Columns.Item("FG Size Code").Visible = showSize;
+                GRDSCLSZ.Columns.Item("FG Size Name").Visible = showSize;
+                GRDSCLSZ.Columns.Item("Material Size").Visible = showSize;
+
+                // Editable columns
+                GRDSCLSZ.Columns.Item("RM Color Code").Editable = showColor;
+                GRDSCLSZ.Columns.Item("RM Color Name").Editable = false;
+                GRDSCLSZ.Columns.Item("Material Size").Editable = showSize;
+                GRDSCLSZ.Columns.Item("Quantity").Editable = true;
+
+                // Read-only columns
+                GRDSCLSZ.Columns.Item("#").Editable = false;
+                GRDSCLSZ.Columns.Item("Color Code").Editable = false;
+                GRDSCLSZ.Columns.Item("Color Name").Editable = false;
+                GRDSCLSZ.Columns.Item("FG Size Code").Editable = false;
+                GRDSCLSZ.Columns.Item("FG Size Name").Editable = false;
+                GRDSCLSZ.Columns.Item("BaseLine").Editable = false;
+                GRDSCLSZ.Columns.Item("Version").Editable = false;
+
+                // Resize visible columns
+                GRDSCLSZ.AutoResizeColumns();
+                GRDSCLSZ.Columns.Item("#").Width = 35;
+            }
+            catch (Exception ex)
+            {
+                Global.GFunc.ShowError($"Configure Grid Visibility Error: {ex.Message}");
+                throw;
+            }
+        }
 
         public void InitializeContext(string parentFormUID, int parentRow, string itemCode, string position, string applicability, int draftDocEntry, string version)
         {
@@ -110,6 +239,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 ETPSTION.Value = _position;
 
                 LoadDraftSizeColorData();
+                ConfigureGridEditability();
             }
             catch (Exception ex)
             {

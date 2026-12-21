@@ -74,6 +74,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             try
             {
                 List<decimal> quantities = ValidateGridQuantities();
+                decimal totalQuantity = quantities.Sum();
 
                 oParentForm = Application.SBO_Application.Forms.Item(_parentFormUID);
 
@@ -115,10 +116,19 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 {
                     string baseLine = oDetailsDS.GetValue("U_BASELINE", i).Trim();
                     string version = oDetailsDS.GetValue("U_VERSION", i).Trim();
+                    string itemCode = oDetailsDS.GetValue("U_ITEMCODE", i).Trim();
+                    string position = oDetailsDS.GetValue("U_POSITION", i).Trim();
 
-                    if (baseLine == _parentLineId && IsSameVersion(version))
+                    if (baseLine == _parentLineId &&
+                        IsSameVersion(version) &&
+                        string.Equals(itemCode, _itemCode, StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(position, _position, StringComparison.OrdinalIgnoreCase))
+                    {
                         oDetailsDS.RemoveRecord(i);
+                    }
                 }
+
+                RemoveEmptyDetailRows(oDetailsDS);
 
                 int nextLineId = GetNextLineId(oDetailsDS);
                 SAPbouiCOM.DataTable oDataTable = GRDSCLSZ.DataTable;
@@ -148,6 +158,8 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
                 oTargetMatrix.LoadFromDataSource();
                 oTargetMatrix.AutoResizeColumns();
+
+                ProcurementCosting.UpdateTrimsQuantityFromSubForm(oParentForm, _parentRow, _parentLineId, totalQuantity);
 
                 if (oParentForm.Mode == SAPbouiCOM.BoFormMode.fm_OK_MODE)
                     oParentForm.Mode = SAPbouiCOM.BoFormMode.fm_UPDATE_MODE;
@@ -312,6 +324,25 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             return maxLineId + 1;
         }
 
+        private void RemoveEmptyDetailRows(SAPbouiCOM.DBDataSource oDataSource)
+        {
+            for (int i = oDataSource.Size - 1; i >= 0; i--)
+            {
+                string lineId = oDataSource.GetValue("LineId", i).Trim();
+                string itemCode = oDataSource.GetValue("U_ITEMCODE", i).Trim();
+                string position = oDataSource.GetValue("U_POSITION", i).Trim();
+                string baseLine = oDataSource.GetValue("U_BASELINE", i).Trim();
+
+                if (string.IsNullOrWhiteSpace(lineId) &&
+                    string.IsNullOrWhiteSpace(itemCode) &&
+                    string.IsNullOrWhiteSpace(position) &&
+                    string.IsNullOrWhiteSpace(baseLine))
+                {
+                    oDataSource.RemoveRecord(i);
+                }
+            }
+        }
+
         private void ConfigureGridEditability()
         {
             try
@@ -388,7 +419,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 ETITMCOD.Value = _itemCode;
                 ETPSTION.Value = _position;
 
-                LoadDraftSizeColorData();
+                LoadExistingOrDraftData();
                 ConfigureGridEditability();
                 RegisterOpenForm(_parentFormUID, this.UIAPIRawForm.UniqueID);
             }
@@ -663,7 +694,6 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             return query;
         }
 
-        private SAPbouiCOM.StaticText StaticText0;
-        private SAPbouiCOM.EditText EditText0;
+
     }
 }

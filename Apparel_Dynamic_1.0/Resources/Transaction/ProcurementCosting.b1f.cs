@@ -34,15 +34,19 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
         private SAPbouiCOM.Grid GRDFAB, GRDVRSN, GRDAVGDT;
 
+       
+
         private SAPbouiCOM.Button ADDButton, BTNCANCEL, BTNLDFAB, BTNLDCEL, BTNSAVE, BTVRSN, BRWSBTN, DISPBTN, DELBTN;
 
         private bool _isUpdatingTrims = false;
         private const string ManualPriceList = "-1";
+        private string _previousSizeColorApplicability = "";
+        private int _previousSizeColorRow = -1;
 
 
         public override void OnInitializeComponent()
         {
-            //                StaticText
+            //                 StaticText
             this.STSTYLCD = ((SAPbouiCOM.StaticText)(this.GetItem("STSTYLCD").Specific));
             this.STYLDESC = ((SAPbouiCOM.StaticText)(this.GetItem("STYLDESC").Specific));
             this.STCUSTCD = ((SAPbouiCOM.StaticText)(this.GetItem("STCUSTCD").Specific));
@@ -62,7 +66,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             this.STLPRCST = ((SAPbouiCOM.StaticText)(this.GetItem("STLPRCST").Specific));
             this.STTLCSEL = ((SAPbouiCOM.StaticText)(this.GetItem("STTLCSEL").Specific));
             this.STAVGDTL = ((SAPbouiCOM.StaticText)(this.GetItem("STAVGDTL").Specific));
-            //                EditText
+            //                 EditText
             this.ETSTYLCD = ((SAPbouiCOM.EditText)(this.GetItem("ETSTYLCD").Specific));
             this.ETSTYLCD.ChooseFromListAfter += new SAPbouiCOM._IEditTextEvents_ChooseFromListAfterEventHandler(this.ETSTYLCD_ChooseFromListAfter);
             this.ETYLDESC = ((SAPbouiCOM.EditText)(this.GetItem("ETYLDESC").Specific));
@@ -90,12 +94,12 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             this.ETLPRCST = ((SAPbouiCOM.EditText)(this.GetItem("ETLPRCST").Specific));
             this.ETTLCSEL = ((SAPbouiCOM.EditText)(this.GetItem("ETTLCSEL").Specific));
             this.CBSERIES = ((SAPbouiCOM.ComboBox)(this.GetItem("CBSERIES").Specific));
-            //                 LinkedButton
+            //                  LinkedButton
             this.LKSTYLCD = ((SAPbouiCOM.LinkedButton)(this.GetItem("LKSTYLCD").Specific));
             this.LKCUSTCD = ((SAPbouiCOM.LinkedButton)(this.GetItem("LKCUSTCD").Specific));
             this.LKCADNO = ((SAPbouiCOM.LinkedButton)(this.GetItem("LKCADNO").Specific));
             this.LKDRFTNO = ((SAPbouiCOM.LinkedButton)(this.GetItem("LKDRFTNO").Specific));
-            //                Folder
+            //                 Folder
             this.TABFAB = ((SAPbouiCOM.Folder)(this.GetItem("TABFAB").Specific));
             this.TABTRMS = ((SAPbouiCOM.Folder)(this.GetItem("TABTRMS").Specific));
             this.TABOTCST = ((SAPbouiCOM.Folder)(this.GetItem("TABOTCST").Specific));
@@ -106,11 +110,12 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             this.TABVRSN = ((SAPbouiCOM.Folder)(this.GetItem("TABVRSN").Specific));
             this.TABTMFAB = ((SAPbouiCOM.Folder)(this.GetItem("TABTMFAB").Specific));
             this.TABTPTRM = ((SAPbouiCOM.Folder)(this.GetItem("TABTPTRM").Specific));
-            //                Matrix
+            //                 Matrix
             this.MTXFOB = ((SAPbouiCOM.Matrix)(this.GetItem("MTXFOB").Specific));
             this.MTXCOLOR = ((SAPbouiCOM.Matrix)(this.GetItem("MTXCOLOR").Specific));
             this.MTXTMFAB = ((SAPbouiCOM.Matrix)(this.GetItem("MTXTMFAB").Specific));
             this.MTXTRMS = ((SAPbouiCOM.Matrix)(this.GetItem("MTXTRMS").Specific));
+            this.MTXTRMS.ComboSelectBefore += new SAPbouiCOM._IMatrixEvents_ComboSelectBeforeEventHandler(this.MTXTRMS_ComboSelectBefore);
             this.MTXTRMS.DoubleClickAfter += new SAPbouiCOM._IMatrixEvents_DoubleClickAfterEventHandler(this.MTXTRMS_DoubleClickAfter);
             this.MTXTRMS.ChooseFromListAfter += new SAPbouiCOM._IMatrixEvents_ChooseFromListAfterEventHandler(this.MTXTRMS_ChooseFromListAfter);
             this.MTXTRMS.ChooseFromListBefore += new SAPbouiCOM._IMatrixEvents_ChooseFromListBeforeEventHandler(this.MTXTRMS_ChooseFromListBefore);
@@ -127,11 +132,11 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             this.MTXCOMSN.ChooseFromListAfter += new SAPbouiCOM._IMatrixEvents_ChooseFromListAfterEventHandler(this.MTXCOMSN_ChooseFromListAfter);
             this.MTXCOMSN.ChooseFromListBefore += new SAPbouiCOM._IMatrixEvents_ChooseFromListBeforeEventHandler(this.MTXCOMSN_ChooseFromListBefore);
             this.MTXTMTRM = ((SAPbouiCOM.Matrix)(this.GetItem("MTXTMTRM").Specific));
-            //                Grid
+            //                 Grid
             this.GRDFAB = ((SAPbouiCOM.Grid)(this.GetItem("GRDFAB").Specific));
             this.GRDVRSN = ((SAPbouiCOM.Grid)(this.GetItem("GRDVRSN").Specific));
             this.GRDAVGDT = ((SAPbouiCOM.Grid)(this.GetItem("GRDAVGDT").Specific));
-            //                Button
+            //                 Button
             this.ADDButton = ((SAPbouiCOM.Button)(this.GetItem("1").Specific));
             this.BTNCANCEL = ((SAPbouiCOM.Button)(this.GetItem("2").Specific));
             this.BTNLDFAB = ((SAPbouiCOM.Button)(this.GetItem("BTNLDFAB").Specific));
@@ -1540,6 +1545,47 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             }
         }
 
+        //private void MTXTRMS_ComboSelectAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
+        //{
+        //    if (_isUpdatingTrims || pVal.Row <= 0 || !pVal.ItemChanged)
+        //        return;
+
+        //    if (pVal.ColUID != "CLSZCLAP" && pVal.ColUID != "CLPRILST")
+        //        return;
+
+        //    try
+        //    {
+        //        SAPbouiCOM.Form oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
+
+        //        if (!CanModifyTrims(oForm))
+        //            return;
+
+        //        _isUpdatingTrims = true;
+
+        //        switch (pVal.ColUID)
+        //        {
+        //            case "CLSZCLAP":
+        //                ApplyTrimsRowEditability(MTXTRMS, pVal.Row);
+        //                break;
+
+        //            case "CLPRILST":
+        //                ApplyTrimsRowPrice(oForm, pVal.Row);
+        //                break;
+        //        }
+
+        //        MTXTRMS.FlushToDataSource();
+        //        SetTrimsUpdateMode(oForm);
+        //    }
+        //    catch (Exception ex)
+        //    {
+        //        Global.GFunc.ShowError($"Trims Combo Selection Error: {ex.Message}");
+        //    }
+        //    finally
+        //    {
+        //        _isUpdatingTrims = false;
+        //    }
+        //}
+
         private void MTXTRMS_ComboSelectAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
         {
             if (_isUpdatingTrims || pVal.Row <= 0 || !pVal.ItemChanged)
@@ -1548,19 +1594,56 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             if (pVal.ColUID != "CLSZCLAP" && pVal.ColUID != "CLPRILST")
                 return;
 
+            SAPbouiCOM.Form oForm = null;
+            bool frozen = false;
+
             try
             {
-                SAPbouiCOM.Form oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
+                oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
 
                 if (!CanModifyTrims(oForm))
                     return;
 
                 _isUpdatingTrims = true;
 
+                SAPbouiCOM.Matrix oMatrix = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXTRMS").Specific;
+
                 switch (pVal.ColUID)
                 {
                     case "CLSZCLAP":
-                        ApplyTrimsRowEditability(MTXTRMS, pVal.Row);
+                        string applicability = GetTrimsComboValue(oMatrix, "CLSZCLAP", pVal.Row);
+
+                        if (applicability == "N")
+                        {
+                            if (SizeColorApplicable.TryActivateExisting(oForm.UniqueID))
+                            {
+                                RestorePreviousSizeColorApplicability(oMatrix, pVal.Row);
+                                Global.GFunc.ShowWarning("Please save or close the currently open Size/Color form before changing applicability to None.");
+                                return;
+                            }
+
+                            int removedRows = RemoveTrimsSizeColorDetails(oForm, pVal.Row);
+
+                            if (removedRows == -1)
+                            {
+                                RestorePreviousSizeColorApplicability(oMatrix, pVal.Row);
+                                return;
+                            }
+
+                            oForm.Freeze(true);
+                            frozen = true;
+
+                            ApplyTrimsRowEditability(oMatrix, pVal.Row);
+                            SetTrimsNumericValue(oMatrix, "CLQTY", pVal.Row, 0);
+                            CalculateTrimsRow(oForm, pVal.Row, "CLQTY");
+
+                            if (removedRows > 0)
+                                Global.GFunc.ShowSuccess($"{removedRows} Size/Color detail records removed. You can now enter quantity manually.");
+                        }
+                        else
+                        {
+                            ApplyTrimsRowEditability(oMatrix, pVal.Row);
+                        }
                         break;
 
                     case "CLPRILST":
@@ -1568,7 +1651,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                         break;
                 }
 
-                MTXTRMS.FlushToDataSource();
+                oMatrix.FlushToDataSource();
                 SetTrimsUpdateMode(oForm);
             }
             catch (Exception ex)
@@ -1577,11 +1660,102 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             }
             finally
             {
+                if (frozen && oForm != null)
+                    oForm.Freeze(false);
+
                 _isUpdatingTrims = false;
+            }
+        }
+        private void MTXTRMS_ComboSelectBefore(object sboObject, SAPbouiCOM.SBOItemEventArg pVal, out bool BubbleEvent)
+        {
+            BubbleEvent = true;
+
+            try
+            {
+                if (_isUpdatingTrims || pVal.Row <= 0 || pVal.ColUID != "CLSZCLAP")
+                    return;
+
+                SAPbouiCOM.Form oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
+                SAPbouiCOM.Matrix oMatrix = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXTRMS").Specific;
+
+                _previousSizeColorRow = pVal.Row;
+                _previousSizeColorApplicability = GetTrimsComboValue(oMatrix, "CLSZCLAP", pVal.Row);
+            }
+            catch (Exception ex)
+            {
+                BubbleEvent = false;
+                Global.GFunc.ShowError($"Size/Color Selection Error: {ex.Message}");
             }
         }
 
         //        _________________________________________________________User Define Function___________________________________________________________________________________________________________________________
+
+        private void RestorePreviousSizeColorApplicability(SAPbouiCOM.Matrix oMatrix, int row)
+        {
+            if (_previousSizeColorRow != row || string.IsNullOrWhiteSpace(_previousSizeColorApplicability))
+                throw new Exception("Unable to restore the previous Size/Color applicability.");
+
+            SAPbouiCOM.ComboBox oCombo = (SAPbouiCOM.ComboBox)oMatrix.Columns.Item("CLSZCLAP").Cells.Item(row).Specific;
+            oCombo.Select(_previousSizeColorApplicability, SAPbouiCOM.BoSearchKey.psk_ByValue);
+
+            ApplyTrimsRowEditability(oMatrix, row);
+            oMatrix.FlushToDataSource();
+        }
+
+        private int RemoveTrimsSizeColorDetails(SAPbouiCOM.Form oForm, int parentRow)
+        {
+            SAPbouiCOM.Matrix oTrimsMatrix = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXTRMS").Specific;
+            SAPbouiCOM.Matrix oDetailMatrix = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXTMTRM").Specific;
+            SAPbouiCOM.DBDataSource oTrimsDS = oForm.DataSources.DBDataSources.Item("@FIL_DR_PCSTA");
+            SAPbouiCOM.DBDataSource oDetailsDS = oForm.DataSources.DBDataSources.Item("@FIL_DR_PCSTASC");
+
+            oTrimsMatrix.FlushToDataSource();
+            oDetailMatrix.FlushToDataSource();
+
+            int parentIndex = parentRow - 1;
+
+            if (parentIndex < 0 || parentIndex >= oTrimsDS.Size)
+                throw new Exception("Invalid Trims row.");
+
+            string parentLineId = oTrimsDS.GetValue("LineId", parentIndex).Trim();
+            string version = ((SAPbouiCOM.EditText)oForm.Items.Item("ETVERSON").Specific).Value.Trim();
+
+            if (!int.TryParse(parentLineId, out int selectedLineId) || selectedLineId <= 0)
+                throw new Exception("Invalid Trims Line ID.");
+
+            List<int> matchingRows = new List<int>();
+
+            for (int i = 0; i < oDetailsDS.Size; i++)
+            {
+                string baseLine = oDetailsDS.GetValue("U_BASELINE", i).Trim();
+                string detailVersion = oDetailsDS.GetValue("U_VERSION", i).Trim();
+
+                bool sameLine = int.TryParse(baseLine, out int existingLineId) && existingLineId == selectedLineId;
+                bool sameVersion = detailVersion == version;
+
+                if (!sameVersion && int.TryParse(detailVersion, out int v1) && int.TryParse(version, out int v2))
+                    sameVersion = v1 == v2;
+
+                if (sameLine && sameVersion)
+                    matchingRows.Add(i);
+            }
+
+            if (matchingRows.Count == 0)
+                return 0;
+
+            int result = Application.SBO_Application.MessageBox(
+                $"This Trims row contains {matchingRows.Count} Size/Color detail records.\n\nChanging applicability to None will remove these records and reset the quantity to zero.\n\nDo you want to continue?",
+                1, "Yes", "No");
+
+            if (result != 1)
+                return -1;
+
+            for (int i = matchingRows.Count - 1; i >= 0; i--)
+                oDetailsDS.RemoveRecord(matchingRows[i]);
+
+            oDetailMatrix.LoadFromDataSource();
+            return matchingRows.Count;
+        }
 
         private string GetParentTrimsLineId(SAPbouiCOM.Form oForm, int row)
         {
@@ -1697,7 +1871,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             oMatrix.FlushToDataSource();
         }
 
-        private void CalculateTrimsRow(SAPbouiCOM.Form oForm, int row, string changedColumn)
+        internal static void CalculateTrimsRow(SAPbouiCOM.Form oForm, int row, string changedColumn)
         {
             SAPbouiCOM.Matrix oMatrix = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXTRMS").Specific;
 
@@ -1736,6 +1910,29 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             SetTrimsNumericValue(oMatrix, "CLTOLQTY", row, toleranceQty);
             SetTrimsNumericValue(oMatrix, "CLTTLQTY", row, totalQty);
             SetTrimsNumericValue(oMatrix, "CLAMT", row, amount);
+        }
+
+        internal static void UpdateTrimsQuantityFromSubForm(SAPbouiCOM.Form oForm, int row, string parentLineId, decimal totalQuantity)
+        {
+            SAPbouiCOM.Matrix oMatrix = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXTRMS").Specific;
+            SAPbouiCOM.DBDataSource oDataSource = oForm.DataSources.DBDataSources.Item("@FIL_DR_PCSTA");
+
+            if (row <= 0 || row > oMatrix.RowCount)
+                throw new Exception("Invalid Trims matrix row.");
+
+            oMatrix.FlushToDataSource();
+
+            int rowIndex = row - 1;
+
+            if (rowIndex >= oDataSource.Size || oDataSource.GetValue("LineId", rowIndex).Trim() != parentLineId)
+                throw new Exception("Trims Line ID mismatch. Quantity cannot be updated.");
+
+            SetTrimsNumericValue(oMatrix, "CLQTY", row, totalQuantity);
+            CalculateTrimsRow(oForm, row, "CLQTY");
+            oMatrix.FlushToDataSource();
+
+            if (oForm.Mode == SAPbouiCOM.BoFormMode.fm_OK_MODE)
+                oForm.Mode = SAPbouiCOM.BoFormMode.fm_UPDATE_MODE;
         }
 
         public static void RefreshTrimsMatrixEditability(SAPbouiCOM.Form oForm)

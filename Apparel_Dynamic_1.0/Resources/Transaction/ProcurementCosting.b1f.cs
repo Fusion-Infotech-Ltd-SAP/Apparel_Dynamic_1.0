@@ -192,6 +192,78 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
         }
 
         //________________________________________________________DOuble CLick_________________________________
+        //private void MTXTRMS_DoubleClickAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
+        //{
+        //    try
+        //    {
+        //        if (pVal.Row <= 0)
+        //            return;
+
+        //        SAPbouiCOM.Form oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
+
+        //        if (!CanModifyTrims(oForm))
+        //            return;
+
+        //        SAPbouiCOM.Matrix oMatrix = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXTRMS").Specific;
+        //        int row = pVal.Row;
+
+        //        if (row > oMatrix.RowCount)
+        //            return;
+
+        //        string itemCode = GetTrimsCellValue(oMatrix, "CLITMCOD", row);
+        //        string position = GetTrimsCellValue(oMatrix, "CLPOSTN", row);
+        //        string applicability = GetTrimsComboValue(oMatrix, "CLSZCLAP", row);
+
+        //        if (string.IsNullOrWhiteSpace(itemCode))
+        //        {
+        //            Global.GFunc.ShowWarning("Please select an Item Code first.");
+        //            return;
+        //        }
+
+        //        if (applicability == "N")
+        //        {
+        //            Application.SBO_Application.StatusBar.SetText("Size and Color are not applicable. Please enter the quantity manually.", SAPbouiCOM.BoMessageTime.bmt_Short, SAPbouiCOM.BoStatusBarMessageType.smt_Warning);
+        //            return;
+        //        }
+
+        //        if (applicability != "S" && applicability != "C" && applicability != "B")
+        //        {
+        //            Global.GFunc.ShowWarning("Please select a valid Size and Color Applicability.");
+        //            return;
+        //        }
+
+        //        string draftEntry = ((SAPbouiCOM.EditText)oForm.Items.Item("ETDFNTRY").Specific).Value.Trim();
+        //        string version = ((SAPbouiCOM.EditText)oForm.Items.Item("ETVERSON").Specific).Value.Trim();
+
+        //        if (!int.TryParse(draftEntry, out int draftDocEntry) || draftDocEntry <= 0)
+        //        {
+        //            Global.GFunc.ShowWarning("Please select a Draft Order first.");
+        //            return;
+        //        }
+
+        //        string currentStep = "Creating Size Color Applicable Form";
+
+        //        try
+        //        {
+        //            SizeColorApplicable oSizeColorForm = new SizeColorApplicable();
+
+        //            currentStep = "Showing Size Color Applicable Form";
+        //            oSizeColorForm.Show();
+
+        //            currentStep = "Initializing Size Color Applicable Context";
+        //            oSizeColorForm.InitializeContext(oForm.UniqueID, row, itemCode, position, applicability, draftDocEntry, version);
+        //        }
+        //        catch (Exception ex)
+        //        {
+        //            Global.GFunc.ShowError($"Size Color Applicable Error [{currentStep}]: {ex.Message}");
+        //        }
+        //    }
+        //    catch (Exception ex)
+        //    {
+        //        Global.GFunc.ShowError($"Trims Double Click Error: {ex.Message}");
+        //    }
+        //}
+
         private void MTXTRMS_DoubleClickAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
         {
             try
@@ -216,19 +288,36 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
                 if (string.IsNullOrWhiteSpace(itemCode))
                 {
-                    Global.GFunc.ShowWarning("Please select an Item Code first.");
+                    Global.GFunc.ShowError($"Please select an Item Code in row {row} before opening Size/Color Applicability.");
+                    return;
+                }
+
+                if (string.IsNullOrWhiteSpace(position))
+                {
+                    Global.GFunc.ShowError($"Please select a Position for Item '{itemCode}' in row {row}.");
                     return;
                 }
 
                 if (applicability == "N")
                 {
-                    Application.SBO_Application.StatusBar.SetText("Size and Color are not applicable. Please enter the quantity manually.", SAPbouiCOM.BoMessageTime.bmt_Short, SAPbouiCOM.BoStatusBarMessageType.smt_Warning);
+                    Application.SBO_Application.StatusBar.SetText(
+                        "Size and Color are not applicable. Please enter the quantity manually.",
+                        SAPbouiCOM.BoMessageTime.bmt_Short,
+                        SAPbouiCOM.BoStatusBarMessageType.smt_Warning);
                     return;
                 }
 
                 if (applicability != "S" && applicability != "C" && applicability != "B")
                 {
-                    Global.GFunc.ShowWarning("Please select a valid Size and Color Applicability.");
+                    Global.GFunc.ShowError("Please select a valid Size and Color Applicability.");
+                    return;
+                }
+
+                string parentLineId = GetParentTrimsLineId(oForm, row);
+
+                if (string.IsNullOrWhiteSpace(parentLineId))
+                {
+                    Global.GFunc.ShowError("Unable to identify the selected Trims Line ID.");
                     return;
                 }
 
@@ -237,7 +326,13 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
                 if (!int.TryParse(draftEntry, out int draftDocEntry) || draftDocEntry <= 0)
                 {
-                    Global.GFunc.ShowWarning("Please select a Draft Order first.");
+                    Global.GFunc.ShowError("Please select a Draft Order first.");
+                    return;
+                }
+
+                if (SizeColorApplicable.TryActivateExisting(oForm.UniqueID))
+                {
+                    Global.GFunc.ShowWarning("Size/Color Applicability form is already open. The existing form has been brought into focus.");
                     return;
                 }
 
@@ -251,7 +346,16 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                     oSizeColorForm.Show();
 
                     currentStep = "Initializing Size Color Applicable Context";
-                    oSizeColorForm.InitializeContext(oForm.UniqueID, row, itemCode, position, applicability, draftDocEntry, version);
+
+                    oSizeColorForm.InitializeContext(
+                        oForm.UniqueID,
+                        row,
+                        parentLineId,
+                        itemCode,
+                        position,
+                        applicability,
+                        draftDocEntry,
+                        version);
                 }
                 catch (Exception ex)
                 {
@@ -801,9 +905,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
         //    }
         //}
 
-        private void ETDRFTNO_ChooseFromListAfter(
-    object sboObject,
-    SAPbouiCOM.SBOItemEventArg pVal)
+        private void ETDRFTNO_ChooseFromListAfter(object sboObject,SAPbouiCOM.SBOItemEventArg pVal)
         {
             SAPbobsCOM.Recordset oRS = null;
             string currentStep = "Initialization";
@@ -1480,6 +1582,21 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
         }
 
         //        _________________________________________________________User Define Function___________________________________________________________________________________________________________________________
+
+        private string GetParentTrimsLineId(SAPbouiCOM.Form oForm, int row)
+        {
+            SAPbouiCOM.Matrix oMatrix = (SAPbouiCOM.Matrix)oForm.Items.Item("MTXTRMS").Specific;
+            oMatrix.FlushToDataSource();
+
+            SAPbouiCOM.DBDataSource oDataSource = oForm.DataSources.DBDataSources.Item("@FIL_DR_PCSTA");
+            int index = row - 1;
+
+            if (index < 0 || index >= oDataSource.Size)
+                return "";
+
+            return oDataSource.GetValue("LineId", index).Trim();
+        }
+
         private void CalculateHeaderTotalQuantity(SAPbouiCOM.Form oForm)
         {
             SAPbouiCOM.EditText oOrderQty = (SAPbouiCOM.EditText)oForm.Items.Item("ETODRQTY").Specific;

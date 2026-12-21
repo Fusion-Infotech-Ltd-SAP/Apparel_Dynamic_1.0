@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Apparel_Dynamic_1._0.Helper;
+using System.Globalization;
 
 namespace Apparel_Dynamic_1._0.Resources.Transaction
 {
@@ -28,6 +29,8 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
         private string _applicability;
         private int _draftDocEntry;
         private string _version;
+        private string _parentLineId;
+        private static readonly Dictionary<string, string> _openSubForms = new Dictionary<string, string>();
 
         /// <summary>
         /// Initialize components. Called by framework after form created.
@@ -35,7 +38,9 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
         public override void OnInitializeComponent()
         {
             this.BTNSAVE = ((SAPbouiCOM.Button)(this.GetItem("BTNSAVE").Specific));
+            this.BTNSAVE.PressedAfter += new SAPbouiCOM._IButtonEvents_PressedAfterEventHandler(this.BTNSAVE_PressedAfter);
             this.BTNCNCEL = ((SAPbouiCOM.Button)(this.GetItem("BTNCNCEL").Specific));
+            this.BTNCNCEL.PressedAfter += new SAPbouiCOM._IButtonEvents_PressedAfterEventHandler(this.BTNCNCEL_PressedAfter);
             this.STITMCOD = ((SAPbouiCOM.StaticText)(this.GetItem("STITMCOD").Specific));
             this.ETITMCOD = ((SAPbouiCOM.EditText)(this.GetItem("ETITMCOD").Specific));
             this.GRDSCLSZ = ((SAPbouiCOM.Grid)(this.GetItem("GRDSCLSZ").Specific));
@@ -59,6 +64,137 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
         private void OnCustomInitialize()
         {
 
+        }
+        //_____________________________________________________Button Preesed ____________________________________________
+        private void BTNSAVE_PressedAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
+        {
+            SAPbouiCOM.Form oParentForm = null;
+            bool frozen = false;
+
+            try
+            {
+                List<decimal> quantities = ValidateGridQuantities();
+
+                oParentForm = Application.SBO_Application.Forms.Item(_parentFormUID);
+
+                if (oParentForm.Mode == SAPbouiCOM.BoFormMode.fm_VIEW_MODE ||
+                    oParentForm.Mode == SAPbouiCOM.BoFormMode.fm_FIND_MODE)
+                    throw new Exception("Procurement Costing is not in an editable mode.");
+
+                oParentForm.Freeze(true);
+                frozen = true;
+
+                SAPbouiCOM.Matrix oTrimsMatrix = (SAPbouiCOM.Matrix)oParentForm.Items.Item("MTXTRMS").Specific;
+                SAPbouiCOM.Matrix oTargetMatrix = (SAPbouiCOM.Matrix)oParentForm.Items.Item("MTXTMTRM").Specific;
+
+                oTrimsMatrix.FlushToDataSource();
+                oTargetMatrix.FlushToDataSource();
+
+                SAPbouiCOM.DBDataSource oTrimsDS = oParentForm.DataSources.DBDataSources.Item("@FIL_DR_PCSTA");
+                SAPbouiCOM.DBDataSource oDetailsDS = oParentForm.DataSources.DBDataSources.Item("@FIL_DR_PCSTASC");
+
+                int parentIndex = _parentRow - 1;
+
+                if (parentIndex < 0 || parentIndex >= oTrimsDS.Size)
+                    throw new Exception("Unable to identify the selected Trims row.");
+
+                string currentLineId = oTrimsDS.GetValue("LineId", parentIndex).Trim();
+                string currentItemCode = ((SAPbouiCOM.EditText)oTrimsMatrix.Columns.Item("CLITMCOD").Cells.Item(_parentRow).Specific).Value.Trim();
+                string currentPosition = ((SAPbouiCOM.EditText)oTrimsMatrix.Columns.Item("CLPOSTN").Cells.Item(_parentRow).Specific).Value.Trim();
+                SAPbouiCOM.ComboBox oApplicability = (SAPbouiCOM.ComboBox)oTrimsMatrix.Columns.Item("CLSZCLAP").Cells.Item(_parentRow).Specific;
+                string currentApplicability = oApplicability.Selected == null ? "" : oApplicability.Selected.Value.Trim();
+
+                if (currentLineId != _parentLineId ||
+                    currentItemCode != _itemCode ||
+                    currentPosition != _position ||
+                    currentApplicability != _applicability)
+                    throw new Exception("The parent Item Code, Position, or Applicability has changed. Please close and reopen the Size/Color form.");
+
+                // Remove only the previous details belonging to this parent line and version.
+                for (int i = oDetailsDS.Size - 1; i >= 0; i--)
+                {
+                    string baseLine = oDetailsDS.GetValue("U_BASELINE", i).Trim();
+                    string version = oDetailsDS.GetValue("U_VERSION", i).Trim();
+
+                    if (baseLine == _parentLineId && IsSameVersion(version))
+                        oDetailsDS.RemoveRecord(i);
+                }
+
+                int nextLineId = GetNextLineId(oDetailsDS);
+                SAPbouiCOM.DataTable oDataTable = GRDSCLSZ.DataTable;
+
+                for (int i = 0; i < oDataTable.Rows.Count; i++)
+                {
+                    int newRow = oDetailsDS.Size;
+                    oDetailsDS.InsertRecord(newRow);
+
+                    oDetailsDS.SetValue("LineId", newRow, nextLineId.ToString());
+                    oDetailsDS.SetValue("U_CLCODE", newRow, Convert.ToString(oDataTable.GetValue("Color Code", i)).Trim());
+                    oDetailsDS.SetValue("U_CLNAME", newRow, Convert.ToString(oDataTable.GetValue("Color Name", i)).Trim());
+                    oDetailsDS.SetValue("U_SIZECODE", newRow, Convert.ToString(oDataTable.GetValue("FG Size Code", i)).Trim());
+                    oDetailsDS.SetValue("U_SIZENAME", newRow, Convert.ToString(oDataTable.GetValue("FG Size Name", i)).Trim());
+                    oDetailsDS.SetValue("U_RMCLCODE", newRow, Convert.ToString(oDataTable.GetValue("RM Color Code", i)).Trim());
+                    oDetailsDS.SetValue("U_RMCLNAME", newRow, Convert.ToString(oDataTable.GetValue("RM Color Name", i)).Trim());
+                    oDetailsDS.SetValue("U_MATLSIZE", newRow, Convert.ToString(oDataTable.GetValue("Material Size", i)).Trim());
+                    oDetailsDS.SetValue("U_QUANTITY", newRow, quantities[i].ToString(CultureInfo.InvariantCulture));
+                    oDetailsDS.SetValue("U_ITEMCODE", newRow, _itemCode);
+                    oDetailsDS.SetValue("U_POSITION", newRow, _position);
+                    oDetailsDS.SetValue("U_ITMLINEID", newRow, (i + 1).ToString());
+                    oDetailsDS.SetValue("U_BASELINE", newRow, _parentLineId);
+                    oDetailsDS.SetValue("U_VERSION", newRow, _version);
+
+                    nextLineId++;
+                }
+
+                oTargetMatrix.LoadFromDataSource();
+                oTargetMatrix.AutoResizeColumns();
+
+                if (oParentForm.Mode == SAPbouiCOM.BoFormMode.fm_OK_MODE)
+                    oParentForm.Mode = SAPbouiCOM.BoFormMode.fm_UPDATE_MODE;
+
+                oParentForm.Freeze(false);
+                frozen = false;
+
+                UnregisterOpenForm();
+
+                SAPbouiCOM.Form oSubForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
+                oSubForm.Close();
+
+                Global.GFunc.ShowSuccess("Size/Color details saved successfully.");
+            }
+            catch (Exception ex)
+            {
+                Global.GFunc.ShowError($"Size/Color Save Error: {ex.Message}");
+            }
+            finally
+            {
+                if (frozen && oParentForm != null)
+                    oParentForm.Freeze(false);
+            }
+        }
+
+        private void BTNCNCEL_PressedAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
+        {
+            try
+            {
+                int result = Application.SBO_Application.MessageBox(
+                    "Are you sure you want to close this form?\n\nAny unsaved changes will be discarded.",
+                    1,
+                    "Yes",
+                    "No");
+
+                if (result != 1)
+                    return;
+
+                UnregisterOpenForm();
+
+                SAPbouiCOM.Form oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
+                oForm.Close();
+            }
+            catch (Exception ex)
+            {
+                Global.GFunc.ShowError($"Cancel Size/Color Form Error: {ex.Message}");
+            }
         }
 
         //________________________________________________________CFL______________________________________________________
@@ -163,6 +299,19 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
         //________________________________________________________User Defined___________________________________________
 
+        private int GetNextLineId(SAPbouiCOM.DBDataSource oDataSource)
+        {
+            int maxLineId = 0;
+
+            for (int i = 0; i < oDataSource.Size; i++)
+            {
+                if (int.TryParse(oDataSource.GetValue("LineId", i).Trim(), out int lineId))
+                    maxLineId = Math.Max(maxLineId, lineId);
+            }
+
+            return maxLineId + 1;
+        }
+
         private void ConfigureGridEditability()
         {
             try
@@ -207,7 +356,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             }
         }
 
-        public void InitializeContext(string parentFormUID, int parentRow, string itemCode, string position, string applicability, int draftDocEntry, string version)
+        public void InitializeContext(string parentFormUID, int parentRow, string parentLineId, string itemCode, string position, string applicability, int draftDocEntry, string version)
         {
             SAPbouiCOM.Form oForm = null;
             bool isFrozen = false;
@@ -225,6 +374,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
                 _parentFormUID = parentFormUID;
                 _parentRow = parentRow;
+                _parentLineId = parentLineId;
                 _itemCode = itemCode;
                 _position = position;
                 _applicability = applicability;
@@ -240,6 +390,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
                 LoadDraftSizeColorData();
                 ConfigureGridEditability();
+                RegisterOpenForm(_parentFormUID, this.UIAPIRawForm.UniqueID);
             }
             catch (Exception ex)
             {
@@ -252,6 +403,115 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             }
         }
 
+        public static bool TryActivateExisting(string parentFormUID)
+        {
+            if (!_openSubForms.ContainsKey(parentFormUID))
+                return false;
+
+            try
+            {
+                SAPbouiCOM.Form oForm = Application.SBO_Application.Forms.Item(_openSubForms[parentFormUID]);
+                oForm.Visible = true;
+                oForm.Select();
+                return true;
+            }
+            catch
+            {
+                _openSubForms.Remove(parentFormUID);
+                return false;
+            }
+        }
+
+        private void RegisterOpenForm(string parentFormUID, string formUID)
+        {
+            _openSubForms[parentFormUID] = formUID;
+        }
+
+        private void UnregisterOpenForm()
+        {
+            if (_openSubForms.ContainsKey(_parentFormUID))
+                _openSubForms.Remove(_parentFormUID);
+        }
+
+        private void LoadExistingOrDraftData()
+        {
+            SAPbouiCOM.Form oParentForm = Application.SBO_Application.Forms.Item(_parentFormUID);
+            SAPbouiCOM.Matrix oParentMatrix = (SAPbouiCOM.Matrix)oParentForm.Items.Item("MTXTMTRM").Specific;
+            SAPbouiCOM.DBDataSource oDBDataSource = oParentForm.DataSources.DBDataSources.Item("@FIL_DR_PCSTASC");
+
+            oParentMatrix.FlushToDataSource();
+
+            List<int> existingRows = new List<int>();
+            bool hasColor = false;
+            bool hasSize = false;
+
+            for (int i = 0; i < oDBDataSource.Size; i++)
+            {
+                string baseLine = oDBDataSource.GetValue("U_BASELINE", i).Trim();
+                string version = oDBDataSource.GetValue("U_VERSION", i).Trim();
+                string itemCode = oDBDataSource.GetValue("U_ITEMCODE", i).Trim();
+                string position = oDBDataSource.GetValue("U_POSITION", i).Trim();
+
+                if (baseLine != _parentLineId || !IsSameVersion(version))
+                    continue;
+
+                if (itemCode != _itemCode || position != _position)
+                    continue;
+
+                existingRows.Add(i);
+
+                if (!string.IsNullOrWhiteSpace(oDBDataSource.GetValue("U_CLCODE", i)))
+                    hasColor = true;
+
+                if (!string.IsNullOrWhiteSpace(oDBDataSource.GetValue("U_SIZECODE", i)))
+                    hasSize = true;
+            }
+
+            string existingApplicability = hasColor && hasSize ? "B" : hasColor ? "C" : hasSize ? "S" : "";
+
+            if (existingRows.Count > 0 && existingApplicability == _applicability)
+            {
+                LoadExistingRows(oDBDataSource, existingRows);
+                return;
+            }
+
+            LoadDraftSizeColorData();
+        }
+
+        private bool IsSameVersion(string version)
+        {
+            return string.Equals(version.Trim(), _version.Trim(), StringComparison.OrdinalIgnoreCase)
+                || (int.TryParse(version, out int oldVersion) &&
+                    int.TryParse(_version, out int currentVersion) &&
+                    oldVersion == currentVersion);
+        }
+
+        private void LoadExistingRows(SAPbouiCOM.DBDataSource oDBDataSource, List<int> existingRows)
+        {
+            SAPbouiCOM.DataTable oDataTable = GRDSCLSZ.DataTable;
+            oDataTable.Rows.Clear();
+
+            for (int i = 0; i < existingRows.Count; i++)
+            {
+                int sourceRow = existingRows[i];
+
+                oDataTable.Rows.Add(1);
+
+                oDataTable.SetValue("#", i, i + 1);
+                oDataTable.SetValue("Color Code", i, oDBDataSource.GetValue("U_CLCODE", sourceRow).Trim());
+                oDataTable.SetValue("Color Name", i, oDBDataSource.GetValue("U_CLNAME", sourceRow).Trim());
+                oDataTable.SetValue("FG Size Code", i, oDBDataSource.GetValue("U_SIZECODE", sourceRow).Trim());
+                oDataTable.SetValue("FG Size Name", i, oDBDataSource.GetValue("U_SIZENAME", sourceRow).Trim());
+                oDataTable.SetValue("RM Color Code", i, oDBDataSource.GetValue("U_RMCLCODE", sourceRow).Trim());
+                oDataTable.SetValue("RM Color Name", i, oDBDataSource.GetValue("U_RMCLNAME", sourceRow).Trim());
+                oDataTable.SetValue("Material Size", i, oDBDataSource.GetValue("U_MATLSIZE", sourceRow).Trim());
+                oDataTable.SetValue("Quantity", i, oDBDataSource.GetValue("U_QUANTITY", sourceRow).Trim());
+                oDataTable.SetValue("BaseLine", i, int.Parse(_parentLineId));
+                oDataTable.SetValue("Version", i, int.Parse(_version));
+            }
+
+            GRDSCLSZ.AutoResizeColumns();
+        }
 
         private void LoadDraftSizeColorData()
         {
@@ -283,8 +543,10 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                     oDataTable.SetValue("Color Name", rowIndex, Convert.ToString(oRS.Fields.Item("ColorName").Value));
                     oDataTable.SetValue("FG Size Code", rowIndex, Convert.ToString(oRS.Fields.Item("SizeCode").Value));
                     oDataTable.SetValue("FG Size Name", rowIndex, Convert.ToString(oRS.Fields.Item("SizeName").Value));
-                    oDataTable.SetValue("BaseLine", rowIndex, _parentRow);
+                    //oDataTable.SetValue("BaseLine", rowIndex, _parentRow);
+                    oDataTable.SetValue("BaseLine", rowIndex, int.Parse(_parentLineId));
                     oDataTable.SetValue("Version", rowIndex, int.Parse(_version));
+                    oDataTable.SetValue("Quantity", rowIndex, 0);
 
                     rowIndex++;
                     oRS.MoveNext();
@@ -310,7 +572,35 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             }
         }
 
-       
+        private List<decimal> ValidateGridQuantities()
+        {
+            SAPbouiCOM.DataTable oDataTable = GRDSCLSZ.DataTable;
+            List<decimal> quantities = new List<decimal>();
+
+            if (oDataTable.Rows.Count == 0)
+                throw new Exception("No Size/Color rows available to save.");
+
+            for (int i = 0; i < oDataTable.Rows.Count; i++)
+            {
+                string quantityText = Convert.ToString(
+                    oDataTable.GetValue("Quantity", i),
+                    CultureInfo.InvariantCulture).Trim();
+
+                if (string.IsNullOrWhiteSpace(quantityText))
+                    throw new Exception($"Quantity is required in row {i + 1}.");
+
+                if (!decimal.TryParse(quantityText, NumberStyles.Number, CultureInfo.CurrentCulture, out decimal quantity) &&
+                    !decimal.TryParse(quantityText, NumberStyles.Number, CultureInfo.InvariantCulture, out quantity))
+                    throw new Exception($"Invalid Quantity in row {i + 1}.");
+
+                if (quantity < 0)
+                    throw new Exception($"Negative Quantity is not allowed in row {i + 1}.");
+
+                quantities.Add(quantity);
+            }
+
+            return quantities;
+        }
 
         private string BuildDraftSizeColorQuery()
         {

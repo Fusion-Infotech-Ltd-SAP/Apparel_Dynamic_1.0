@@ -1078,13 +1078,30 @@ namespace Apparel_Dynamic_1._0
                             ((SAPbouiCOM.EditText)oForm.Items.Item("ETDOCDAT").Specific).Value = today;
                             UpdateSeriesAndDocNumByDate(oForm, oDBH, today, "FIL_D_OPCS");
 
-                            //Version
-                            ((SAPbouiCOM.EditText)oForm.Items.Item("ETVERSON").Specific).Value = "1";
+                            
 
-                            Global.GFunc.AddLineIfLastRowHasValue(oForm, "MTXFOB", "@FIL_DR_PCSFOB", "U_FOB");
+                            //Global.GFunc.AddLineIfLastRowHasValue(oForm, "MTXFOB", "@FIL_DR_PCSFOB", "U_FOB");
                             Global.GFunc.AddLineIfLastRowHasValue(oForm, "MTXTRMS", "@FIL_DR_PCSTA", "U_ITEMCODE");
                             Global.GFunc.AddLineIfLastRowHasValue(oForm, "MTXCOMSN", "@FIL_DR_PCSCOMSN", "U_CARDCODE");
                             Global.GFunc.AddLineIfLastRowHasValue(oForm, "MTXATTCH", "@FIL_DR_PCSATCH", "U_ATCHMENT");
+
+                            // Initialize current document version
+                            string currentVersion = "1";
+
+                            ((SAPbouiCOM.EditText)oForm.Items.Item("ETVERSON").Specific).Value = currentVersion;
+                            // Initialize the first FOB row
+                            Global.GFunc.AddLineIfLastRowHasValue(oForm,"MTXFOB","@FIL_DR_PCSFOB","U_FOB");
+
+                            // Assign current version to the initial blank FOB row
+                            if (MTXFOB.RowCount > 0)
+                            {
+                                SAPbouiCOM.DBDataSource oFOBDataSource =oForm.DataSources.DBDataSources.Item("@FIL_DR_PCSFOB");
+                                MTXFOB.FlushToDataSource();
+
+                                int lastRowIndex = MTXFOB.RowCount - 1;
+                                oFOBDataSource.SetValue("U_VERSION",lastRowIndex,currentVersion);
+                                MTXFOB.LoadFromDataSource();
+                            }
 
                             if (MTXTRMS.RowCount > 0)
                                 ProcurementCosting.InitializeTrimsRow(oForm, MTXTRMS.RowCount);

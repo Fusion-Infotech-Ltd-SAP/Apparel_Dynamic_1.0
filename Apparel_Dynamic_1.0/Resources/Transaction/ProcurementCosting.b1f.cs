@@ -46,7 +46,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
         public override void OnInitializeComponent()
         {
-            //                 StaticText
+            //                  StaticText
             this.STSTYLCD = ((SAPbouiCOM.StaticText)(this.GetItem("STSTYLCD").Specific));
             this.STYLDESC = ((SAPbouiCOM.StaticText)(this.GetItem("STYLDESC").Specific));
             this.STCUSTCD = ((SAPbouiCOM.StaticText)(this.GetItem("STCUSTCD").Specific));
@@ -66,7 +66,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             this.STLPRCST = ((SAPbouiCOM.StaticText)(this.GetItem("STLPRCST").Specific));
             this.STTLCSEL = ((SAPbouiCOM.StaticText)(this.GetItem("STTLCSEL").Specific));
             this.STAVGDTL = ((SAPbouiCOM.StaticText)(this.GetItem("STAVGDTL").Specific));
-            //                 EditText
+            //                  EditText
             this.ETSTYLCD = ((SAPbouiCOM.EditText)(this.GetItem("ETSTYLCD").Specific));
             this.ETSTYLCD.ChooseFromListAfter += new SAPbouiCOM._IEditTextEvents_ChooseFromListAfterEventHandler(this.ETSTYLCD_ChooseFromListAfter);
             this.ETYLDESC = ((SAPbouiCOM.EditText)(this.GetItem("ETYLDESC").Specific));
@@ -94,12 +94,12 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             this.ETLPRCST = ((SAPbouiCOM.EditText)(this.GetItem("ETLPRCST").Specific));
             this.ETTLCSEL = ((SAPbouiCOM.EditText)(this.GetItem("ETTLCSEL").Specific));
             this.CBSERIES = ((SAPbouiCOM.ComboBox)(this.GetItem("CBSERIES").Specific));
-            //                  LinkedButton
+            //                   LinkedButton
             this.LKSTYLCD = ((SAPbouiCOM.LinkedButton)(this.GetItem("LKSTYLCD").Specific));
             this.LKCUSTCD = ((SAPbouiCOM.LinkedButton)(this.GetItem("LKCUSTCD").Specific));
             this.LKCADNO = ((SAPbouiCOM.LinkedButton)(this.GetItem("LKCADNO").Specific));
             this.LKDRFTNO = ((SAPbouiCOM.LinkedButton)(this.GetItem("LKDRFTNO").Specific));
-            //                 Folder
+            //                  Folder
             this.TABFAB = ((SAPbouiCOM.Folder)(this.GetItem("TABFAB").Specific));
             this.TABTRMS = ((SAPbouiCOM.Folder)(this.GetItem("TABTRMS").Specific));
             this.TABOTCST = ((SAPbouiCOM.Folder)(this.GetItem("TABOTCST").Specific));
@@ -110,8 +110,10 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             this.TABVRSN = ((SAPbouiCOM.Folder)(this.GetItem("TABVRSN").Specific));
             this.TABTMFAB = ((SAPbouiCOM.Folder)(this.GetItem("TABTMFAB").Specific));
             this.TABTPTRM = ((SAPbouiCOM.Folder)(this.GetItem("TABTPTRM").Specific));
-            //                 Matrix
+            //                  Matrix
             this.MTXFOB = ((SAPbouiCOM.Matrix)(this.GetItem("MTXFOB").Specific));
+            this.MTXFOB.ValidateAfter += new SAPbouiCOM._IMatrixEvents_ValidateAfterEventHandler(this.MTXFOB_ValidateAfter);
+            this.MTXFOB.ValidateBefore += new SAPbouiCOM._IMatrixEvents_ValidateBeforeEventHandler(this.MTXFOB_ValidateBefore);
             this.MTXCOLOR = ((SAPbouiCOM.Matrix)(this.GetItem("MTXCOLOR").Specific));
             this.MTXTMFAB = ((SAPbouiCOM.Matrix)(this.GetItem("MTXTMFAB").Specific));
             this.MTXTRMS = ((SAPbouiCOM.Matrix)(this.GetItem("MTXTRMS").Specific));
@@ -132,11 +134,11 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             this.MTXCOMSN.ChooseFromListAfter += new SAPbouiCOM._IMatrixEvents_ChooseFromListAfterEventHandler(this.MTXCOMSN_ChooseFromListAfter);
             this.MTXCOMSN.ChooseFromListBefore += new SAPbouiCOM._IMatrixEvents_ChooseFromListBeforeEventHandler(this.MTXCOMSN_ChooseFromListBefore);
             this.MTXTMTRM = ((SAPbouiCOM.Matrix)(this.GetItem("MTXTMTRM").Specific));
-            //                 Grid
+            //                  Grid
             this.GRDFAB = ((SAPbouiCOM.Grid)(this.GetItem("GRDFAB").Specific));
             this.GRDVRSN = ((SAPbouiCOM.Grid)(this.GetItem("GRDVRSN").Specific));
             this.GRDAVGDT = ((SAPbouiCOM.Grid)(this.GetItem("GRDAVGDT").Specific));
-            //                 Button
+            //                  Button
             this.ADDButton = ((SAPbouiCOM.Button)(this.GetItem("1").Specific));
             this.BTNCANCEL = ((SAPbouiCOM.Button)(this.GetItem("2").Specific));
             this.BTNLDFAB = ((SAPbouiCOM.Button)(this.GetItem("BTNLDFAB").Specific));
@@ -1466,6 +1468,8 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             }
         }
 
+        //______________________________________________________________Matrix Validate__________________________________________
+
         private void MTXTRMS_ValidateBefore(object sboObject, SAPbouiCOM.SBOItemEventArg pVal, out bool BubbleEvent)
         {
             BubbleEvent = true;
@@ -1545,46 +1549,99 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             }
         }
 
-        //private void MTXTRMS_ComboSelectAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
-        //{
-        //    if (_isUpdatingTrims || pVal.Row <= 0 || !pVal.ItemChanged)
-        //        return;
+        private void MTXFOB_ValidateBefore(object sboObject,SAPbouiCOM.SBOItemEventArg pVal,out bool BubbleEvent)
+        {
+            BubbleEvent = true;
 
-        //    if (pVal.ColUID != "CLSZCLAP" && pVal.ColUID != "CLPRILST")
-        //        return;
+            if (pVal.ColUID != "CLFOB" || pVal.Row <= 0)
+                return;
 
-        //    try
-        //    {
-        //        SAPbouiCOM.Form oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
+            try
+            {
+                SAPbouiCOM.Matrix oMatrix = MTXFOB;
+                string fobText = ((SAPbouiCOM.EditText)oMatrix.Columns.Item("CLFOB").Cells.Item(pVal.Row).Specific).Value.Trim();
 
-        //        if (!CanModifyTrims(oForm))
-        //            return;
+                // Allow an empty row without generating another row.
+                if (string.IsNullOrWhiteSpace(fobText))
+                    return;
 
-        //        _isUpdatingTrims = true;
+                if (!decimal.TryParse(fobText,NumberStyles.Number,CultureInfo.CurrentCulture,out decimal fobValue) || fobValue <= 0)
+                {
+                    Global.GFunc.ShowError( "FOB must be greater than zero.");
+                    BubbleEvent = false;
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                Global.GFunc.ShowError( $"FOB Validation Error: {ex.Message}");
+                BubbleEvent = false;
+            }
+        }
 
-        //        switch (pVal.ColUID)
-        //        {
-        //            case "CLSZCLAP":
-        //                ApplyTrimsRowEditability(MTXTRMS, pVal.Row);
-        //                break;
+        private void MTXFOB_ValidateAfter(object sboObject,SAPbouiCOM.SBOItemEventArg pVal)
+        {
+            if (pVal.ColUID != "CLFOB" ||pVal.Row <= 0 ||!pVal.ActionSuccess ||!pVal.ItemChanged)
+                return;
 
-        //            case "CLPRILST":
-        //                ApplyTrimsRowPrice(oForm, pVal.Row);
-        //                break;
-        //        }
+            SAPbouiCOM.Form oForm = null;
+            bool frozen = false;
 
-        //        MTXTRMS.FlushToDataSource();
-        //        SetTrimsUpdateMode(oForm);
-        //    }
-        //    catch (Exception ex)
-        //    {
-        //        Global.GFunc.ShowError($"Trims Combo Selection Error: {ex.Message}");
-        //    }
-        //    finally
-        //    {
-        //        _isUpdatingTrims = false;
-        //    }
-        //}
+            try
+            {
+                oForm = Application.SBO_Application.Forms.Item(pVal.FormUID);
+
+                if (oForm.Mode != SAPbouiCOM.BoFormMode.fm_ADD_MODE &&
+                    oForm.Mode != SAPbouiCOM.BoFormMode.fm_OK_MODE &&
+                    oForm.Mode != SAPbouiCOM.BoFormMode.fm_UPDATE_MODE)
+                    return;
+
+                SAPbouiCOM.Matrix oMatrix =(SAPbouiCOM.Matrix)oForm.Items.Item("MTXFOB").Specific;
+
+                // Add a row only when the last row is edited.
+                if (pVal.Row != oMatrix.VisualRowCount)
+                    return;
+
+                string fobText = ((SAPbouiCOM.EditText)oMatrix.Columns.Item("CLFOB").Cells.Item(pVal.Row).Specific).Value.Trim();
+
+                if (!decimal.TryParse(fobText,NumberStyles.Number,CultureInfo.CurrentCulture,out decimal fobValue) || fobValue <= 0)
+                    return;
+
+                oForm.Freeze(true);
+                frozen = true;
+
+                SAPbouiCOM.DBDataSource oDBDataSource =oForm.DataSources.DBDataSources.Item("@FIL_DR_PCSFOB");
+
+                // Preserve existing matrix values.
+                oMatrix.FlushToDataSource();
+                int newRowIndex = oDBDataSource.Size;
+                // Create a new blank record.
+                oDBDataSource.InsertRecord(newRowIndex);
+                oDBDataSource.SetValue("LineId",newRowIndex,(newRowIndex + 1).ToString());
+
+                oDBDataSource.SetValue("U_FOB", newRowIndex, "");
+                string version = ((SAPbouiCOM.EditText)oForm.Items.Item("ETVERSON").Specific).Value.Trim();
+                oDBDataSource.SetValue("U_VERSION", newRowIndex,version);
+
+                // Refresh matrix.
+                oMatrix.LoadFromDataSource();
+
+                if (oForm.Mode == SAPbouiCOM.BoFormMode.fm_OK_MODE)
+                    oForm.Mode = SAPbouiCOM.BoFormMode.fm_UPDATE_MODE;
+            }
+            catch (Exception ex)
+            {
+                Global.GFunc.ShowError(
+                    $"FOB Row Addition Error: {ex.Message}");
+            }
+            finally
+            {
+                if (frozen && oForm != null)
+                    oForm.Freeze(false);
+            }
+        }
+
+
 
         private void MTXTRMS_ComboSelectAfter(object sboObject, SAPbouiCOM.SBOItemEventArg pVal)
         {

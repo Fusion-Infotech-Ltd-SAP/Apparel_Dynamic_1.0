@@ -18,7 +18,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
 
 
-        private SAPbouiCOM.StaticText STSTYLCD, STYLDESC, STCUSTCD, STCUSTNM, STDRFTNO, STCADNO, STDOCNUM, STDOCDAT, STVERSON, STODRQTY, STOLRNCE, STTLQTY, STFOB, STREMRKS, STCOLOR, STCONTNT, STLPRCST, STTLCSEL;    
+        private SAPbouiCOM.StaticText STSTYLCD, STYLDESC, STAVGDTL, STCUSTCD, STCUSTNM, STDRFTNO, STCADNO, STDOCNUM, STDOCDAT, STVERSON, STODRQTY, STOLRNCE, STTLQTY, STFOB, STREMRKS, STCOLOR, STCONTNT, STLPRCST, STTLCSEL;    
 
         private SAPbouiCOM.EditText ETSTYLCD, ETYLDESC, ETSLNTRY, ETCUSTCD, ETCUSTNM, ETDRFTNO, ETDFNTRY, ETCADNO, ETCDNTRY, ETDOCNUM, ETDOCDAT, ETVERSON, ETODRQTY, ETOLRNCE, ETTLQTY, ETDOCTRY, ETREMRKS, ETLPRCST, ETTLCSEL;
 
@@ -2707,7 +2707,7 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
 
                 // The first row: FOB + Color.
                 int fobLeft = areaLeft + 17;
-                int matrixTop = areaTop + 42;
+                int matrixTop = areaTop + 32;
                 int rowHeight = Math.Max(45, (int)Math.Round(tabArea.Height * 61.0 / 277.0));
                 int fobWidth = Math.Max(120, 150 + (int)Math.Round(widthDifference * 0.20));
                 int colorBoundary = areaRight - 287;
@@ -2728,10 +2728,30 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
                 colorItem.Width = colorWidth;
                 colorItem.Height = rowHeight + 1;
 
-                oForm.Items.Item("STFOB").Left = fobLeft;
-                oForm.Items.Item("STFOB").Top = areaTop + 25;
-                oForm.Items.Item("STCOLOR").Left = colorLeft + 3;
-                oForm.Items.Item("STCOLOR").Top = areaTop + 24;
+                //oForm.Items.Item("STFOB").Left = fobLeft;
+                //oForm.Items.Item("STFOB").Top = areaTop + 25;
+                //oForm.Items.Item("STCOLOR").Left = colorLeft + 3;
+                //oForm.Items.Item("STCOLOR").Top = areaTop + 24;
+                // FOB Label
+
+                SAPbouiCOM.Item fobLabel = oForm.Items.Item("STFOB");
+                fobLabel.Left = fobLeft;
+                fobLabel.Top = areaTop + 15;
+
+                // New FOB Button
+                SAPbouiCOM.Item addFOBButton = oForm.Items.Item("BTNADFOB");
+
+                // Align the button's right edge with the FOB matrix's right edge.
+                addFOBButton.Left = fobItem.Left+ fobItem.Width- addFOBButton.Width;
+                addFOBButton.Top = fobLabel.Top;
+
+                // Color Label
+                SAPbouiCOM.Item colorLabel = oForm.Items.Item("STCOLOR");
+                colorLabel.Left = colorLeft + 3;
+                colorLabel.Top = areaTop + 14;
+
+
+
 
                 // The second row begins below the first row, never inside it.
                 int contentTop = matrixTop + rowHeight + 5;
@@ -2808,8 +2828,6 @@ namespace Apparel_Dynamic_1._0.Resources.Transaction
             }
         }
 
-        private SAPbouiCOM.Grid Grid0;
-        private SAPbouiCOM.StaticText STAVGDTL;
-        private SAPbouiCOM.Button Button0;
+
     }
 }
